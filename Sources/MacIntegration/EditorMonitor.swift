@@ -7,15 +7,19 @@ public final class EditorMonitor: EditorAccess {
     private var pid: pid_t?
     private var observer: AXObserver?
     private var field: AXUIElement?
+    private var focusNotifications = false
     private var notificationsComplete = false
     private var dirty = true
     private var checked = Date.distantPast
     private var cached: AXTarget?
     private let events = [kAXValueChangedNotification, kAXSelectedTextChangedNotification]
 
+    public var needsPolling: Bool { !notificationsComplete }
+    public var hasPermission: Bool { AXIsProcessTrusted() }
     public var onEdit: (() -> Void)?
 
-    public init() {}
+    private let useNotifications: Bool
+    public init(useNotifications: Bool = true) { self.useNotifications = useNotifications }
     public func stop() {
         if let observer {
             CFRunLoopRemoveSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(observer), .commonModes)
@@ -24,44 +28,51 @@ public final class EditorMonitor: EditorAccess {
         field = nil
         pid = nil
         cached = nil
+        checked = .distantPast
         dirty = true
         notificationsComplete = false
+        focusNotifications = false
     }
 
     public func capture(excluding: Set<String>) -> (any EditorTarget)? {
         AXEditor.capture(excluding: excluding)
     }
 
-    public func snapshot(excluding: Set<String>) -> (any EditorTarget)? {
-        guard AXIsProcessTrusted(), let app = NSWorkspace.shared.frontmostApplication,
+    public func snapshot(excluding: Set<String>, requireFresh: Bool) -> (any EditorTarget)? {
+        guard hasPermission, let app = NSWorkspace.shared.frontmostApplication,
               let id = app.bundleIdentifier, !excluding.contains(id),
               app.processIdentifier != ProcessInfo.processInfo.processIdentifier else { stop(); return nil }
         if pid != app.processIdentifier {
             stop()
             pid = app.processIdentifier
-            var created: AXObserver?
-            let status = AXObserverCreate(app.processIdentifier, { _, _, _, context in
-                guard let context else { return }
-                let monitor = Unmanaged<EditorMonitor>.fromOpaque(context).takeUnretainedValue()
-                monitor.dirty = true
-                monitor.onEdit?()
-            }, &created)
-            if status == .success, let created {
-                observer = created
-                let root = AXUIElementCreateApplication(app.processIdentifier)
-                for name in [kAXFocusedUIElementChangedNotification, kAXFocusedWindowChangedNotification] {
-                    _ = AXObserverAddNotification(created, root, name as CFString, Unmanaged.passUnretained(self).toOpaque())
-                }
-                CFRunLoopAddSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(created), .commonModes)
-            }
+            if useNotifications { observeApplication(app.processIdentifier) }
         }
-        if dirty || Date().timeIntervalSince(checked) >= (notificationsComplete ? 2 : 0.5) {
+        if requireFresh || dirty || Date().timeIntervalSince(checked) >= (notificationsComplete ? 2 : 0.5) {
             checked = Date()
             dirty = false
             cached = AXEditor.capture(excluding: excluding)
             observeField(cached?.element)
         }
         return cached
+    }
+
+    private func observeApplication(_ process: pid_t) {
+        var created: AXObserver?
+        let status = AXObserverCreate(process, { _, _, _, context in
+            guard let context else { return }
+            let monitor = Unmanaged<EditorMonitor>.fromOpaque(context).takeUnretainedValue()
+            monitor.dirty = true
+            monitor.onEdit?()
+        }, &created)
+        if status == .success, let created {
+            observer = created
+            let root = AXUIElementCreateApplication(process)
+            let results = [kAXFocusedUIElementChangedNotification, kAXFocusedWindowChangedNotification].map {
+                AXObserverAddNotification(created, root, $0 as CFString, Unmanaged.passUnretained(self).toOpaque())
+            }
+            focusNotifications = results.allSatisfy { $0 == .success }
+            CFRunLoopAddSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(created), .commonModes)
+        }
     }
 
     private func observeField(_ next: AXUIElement?) {
@@ -76,7 +87,7 @@ public final class EditorMonitor: EditorAccess {
             let results = events.map {
                 AXObserverAddNotification(observer, next, $0 as CFString, Unmanaged.passUnretained(self).toOpaque())
             }
-            notificationsComplete = results.allSatisfy { $0 == .success }
+            notificationsComplete = focusNotifications && results.allSatisfy { $0 == .success }
         }
     }
 }

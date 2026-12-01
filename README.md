@@ -2,9 +2,9 @@
 
 macOS 편집기에서 문장 옆 버튼을 눌러 한국어를 영어로 번역하거나 영어를 교정·다듬는 메뉴 막대 앱입니다. AI 공급자는 교체할 수 있으며 Anthropic Messages와 OpenAI 호환 Chat Completions를 지원합니다.
 
-## 0.0.6 로컬 테스트용 DMG
+## 0.0.7 로컬 테스트용 DMG
 
-`./scripts/package-dmg.sh --local`을 실행하면 `.build/releases/LightGrammar-0.0.6.dmg`와 SHA-256 파일이 생성됩니다. DMG에서 LightGrammar를 Applications로 복사한 뒤 이미지를 추출하고 앱을 실행합니다. 이 버전은 Apple Silicon에서 검증한 로컬 서명 빌드이며 Apple 공증은 후속 릴리스에서 진행합니다.
+`./scripts/package-dmg.sh --local`을 실행하면 `.build/releases/LightGrammar-0.0.7.dmg`와 SHA-256 파일이 생성됩니다. DMG에서 LightGrammar를 Applications로 복사한 뒤 이미지를 추출하고 앱을 실행합니다. 이 버전은 Apple Silicon에서 검증한 로컬 서명 빌드이며 Apple 공증은 후속 릴리스에서 진행합니다.
 
 ## 개발 빌드 실행
 
@@ -52,12 +52,24 @@ LIGHT_GRAMMAR_LIVE_TEST=1 swift test --disable-xctest --filter liveProvider
 
 오류 복구 UI는 실행 인자 `-provider examples -exampleFailFirst YES`로 재현할 수 있습니다. TextEdit에서 `I just wanted to ask if you could share the draft.`를 선택하고 다듬기를 누르면 첫 요청이 실패합니다. 같은 위치에서 다시 시도하면 예제 제안이 표시됩니다.
 
+## 팝업 성능 측정
+
+현재 실행 중인 Light Grammar를 종료한 뒤 다음 명령을 실행합니다. 측정 도구가 임시 TextEdit 일반 텍스트 문서와 로컬 예제 공급자를 사용합니다. 측정 중에는 해당 문서를 활성 상태로 둡니다. 실행 도구와 앱 모두 손쉬운 사용 권한이 필요합니다.
+
+```sh
+swift scripts/benchmark-popup.swift /Applications/LightGrammar.app 100
+swift scripts/benchmark-popup.swift /Applications/LightGrammar.app 100 --polling
+```
+
+각 실행은 분석 시작, 버튼 누르기, 편집 위치 이탈과 실제 화면 창 목록 변화를 단조 시계로 연결해 p50·p95·최댓값을 출력합니다. 두 번째 명령은 시험 프로세스에서 편집기 알림을 끄고 폴링 경로를 재현합니다. 시스템 권한을 변경하지 않습니다. 기준 초과나 누락은 종료 코드 2, 실행 오류는 1입니다.
+
 ## 프로젝트 문서
 
 - [오류 안내와 진단 로그 내보내기 설계](docs/error-reporting.md)
 
 - [문체 지시문과 앱별 기본값 설계](docs/writing-style-profiles.md)
 
+- [0.0.7 성능 측정과 설치본 회귀 결과](docs/popup-performance-0.0.7.md)
 - [개발 설계서](docs/development-design.md)
 - [현재 기준과 다음 개발 대상](docs/development-roadmap.md#현재-기준과-다음-개발-대상)
 - [팝업 수명주기 설계](docs/popup-lifecycle.md)

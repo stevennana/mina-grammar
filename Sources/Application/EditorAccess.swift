@@ -16,8 +16,10 @@ public protocol EditorTarget {
 }
 
 public protocol EditorAccess: AnyObject {
+    var hasPermission: Bool { get }
+    var needsPolling: Bool { get }
     var onEdit: (() -> Void)? { get set }
-    func snapshot(excluding: Set<String>) -> (any EditorTarget)?
+    func snapshot(excluding: Set<String>, requireFresh: Bool) -> (any EditorTarget)?
     func capture(excluding: Set<String>) -> (any EditorTarget)?
     func stop()
 }

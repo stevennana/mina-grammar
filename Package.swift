@@ -12,6 +12,6 @@ let package = Package(
         .target(name: "AIIntegration", dependencies: ["Application", "Domain"]),
         .target(name: "Presentation", dependencies: ["Application", "Domain"]),
         .executableTarget(name: "LightGrammarApp", dependencies: ["Presentation", "MacIntegration", "AIIntegration", "Application", "Domain"]),
-        .testTarget(name: "GrammarTests", dependencies: ["Domain", "Application", "AIIntegration", "MacIntegration"])
+        .testTarget(name: "GrammarTests", dependencies: ["Domain", "Application", "AIIntegration", "MacIntegration", "LightGrammarApp"])
     ], swiftLanguageModes: [.v5]
 )

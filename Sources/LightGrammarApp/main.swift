@@ -11,10 +11,13 @@ import AIIntegration
     let overlay = Overlay()
     let editor: any EditorAccess
 
-    init(editor: any EditorAccess) { self.editor = editor }
+    init(editor: any EditorAccess, diagnostics: Diagnostics? = nil) {
+        self.editor = editor
+        self.diagnostics = diagnostics ?? Diagnostics(journal: LocalDiagnosticJournal())
+    }
     let styles: any StylePreferencesStore = LocalStyleStore()
     let session = SuggestionSession()
-    let diagnostics = Diagnostics(journal: LocalDiagnosticJournal())
+    let diagnostics: Diagnostics
     var retentionTimer: Timer?
     let defaults = UserDefaults.standard
     lazy var exampleProvider = Examples(delayMilliseconds: defaults.integer(forKey: "exampleDelayMS"),
@@ -28,7 +31,7 @@ import AIIntegration
     let editorDismissal = EditorDismissal()
     var tracked: (any EditorTarget)? { popup.target }
     var suspended = Set<String>()
-    var settled = Date()
+    var settled = ProcessInfo.processInfo.systemUptime
     var badgeMode: WritingMode?
     var issue: NSRange?
     var fallbackAnchor: CGRect?
@@ -84,13 +87,19 @@ import AIIntegration
     }
 
     func schedule() {
-        timer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in
+        guard !paused, suspended.isEmpty else { return }
+        let interval = popup.cardVisible && tracked != nil && editor.needsPolling ? 0.04 : 0.25
+        if let timer, timer.isValid, timer.timeInterval == interval { return }
+        timer?.invalidate()
+        timer = Timer.scheduledTimer(withTimeInterval: interval, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.tick() }
         }
     }
 
     @objc func contextChanged() {
+        let started = popup.cardVisible ? PopupTiming.start() : nil
         reset()
+        PopupTiming.end(.hideActivation, since: started)
         editor.stop()
     }
 
@@ -101,15 +110,22 @@ import AIIntegration
         case NSWorkspace.sessionDidResignActiveNotification: suspended.insert("session")
         case NSWorkspace.sessionDidBecomeActiveNotification: suspended.remove("session")
         case Notification.Name("com.apple.screenIsLocked"): suspended.insert("lock")
-        default: suspended.remove("lock")
+        case Notification.Name("com.apple.screenIsUnlocked"): suspended.remove("lock")
+        default: return
         }
         contextChanged()
+        if suspended.isEmpty { schedule() }
+        else { timer?.invalidate(); timer = nil }
     }
 
     func editorDidChange() {
         guard tracked != nil, !modal, !paused else { return }
         // Preserve an observed departure even if the selection returns before the next timer tick.
-        if popup.cardVisible { reset() }
+        if popup.cardVisible {
+            let started = PopupTiming.start()
+            reset()
+            PopupTiming.end(.hideAX, since: started)
+        }
         tick()
     }
 
@@ -124,6 +140,7 @@ import AIIntegration
         lastRect = nil
         fallbackAnchor = nil
         issue = nil
+        if timer?.isValid == true { schedule() }
     }
 
     func dismissCard(at target: (any EditorTarget)?) {
@@ -134,22 +151,26 @@ import AIIntegration
     func tick() {
         guard !modal, !paused, suspended.isEmpty else { return }
         if popup.cardVisible && tracked == nil { return }
-        guard let now = editor.snapshot(excluding: excluded) else {
+        let pollStart = popup.cardVisible ? PopupTiming.start() : nil
+        guard let now = editor.snapshot(excluding: excluded, requireFresh: popup.cardVisible && editor.needsPolling) else {
             if let tracked {
-                if !AXIsProcessTrusted() {
+                if !editor.hasPermission {
                     diagnostics.record(DiagnosticEvent(.lifecycle, code: .permission, editor: tracked.diagnosticEditor))
                 }
                 reset()
+                PopupTiming.end(.hidePoll, since: pollStart)
             }
             return
         }
         guard let old = tracked, old.matches(now) else {
             reset()
+            PopupTiming.end(.hidePoll, since: pollStart)
             popup.track(now)
-            settled = Date()
+            settled = ProcessInfo.processInfo.systemUptime
             return
         }
-        guard popup.phase != .dismissed, Date().timeIntervalSince(settled) >= 0.5 else { return }
+        guard popup.phase != .dismissed, ProcessInfo.processInfo.systemUptime - settled >= 0.5 else { return }
+        let analysisStart = badgeMode == nil ? PopupTiming.start() : nil
         if badgeMode == nil {
             let automatic = WritingMode.automatic(now.text)
             if automatic == .correct { issue = LocalGrammarChecker.issue(in: now.text) }
@@ -178,14 +199,15 @@ import AIIntegration
         overlay.badge(mode: mode, at: rect) { [weak self] in
             guard let self, self.popup.phase == .badge, self.tracked?.matches(now) == true else { return }
             self.fallbackAnchor = anchor == nil ? rect : nil
-            self.begin(source: now.text, mode: mode, rect: rect)
+            self.begin(source: now.text, mode: mode, rect: rect, clickStart: PopupTiming.start())
         }
+        PopupTiming.end(.badge, since: analysisStart)
     }
 
     func fallbackRect() -> CGRect { CGRect(origin: NSEvent.mouseLocation, size: CGSize(width: 1, height: 1)) }
 
     @objc func current() {
-        guard !paused else { return }
+        guard !paused, suspended.isEmpty else { return }
         guard let target = editor.capture(excluding: excluded) else { manual(); return }
         reset()
         popup.track(target)
@@ -201,7 +223,7 @@ import AIIntegration
         begin(source: target.text, mode: mode, rect: rect)
     }
 
-    func begin(source: String, mode: WritingMode, rect: CGRect, snapshot: StyleProfile? = nil, attempt: DiagnosticAttempt = DiagnosticAttempt()) {
+    func begin(source: String, mode: WritingMode, rect: CGRect, snapshot: StyleProfile? = nil, attempt: DiagnosticAttempt = DiagnosticAttempt(), clickStart: UInt64? = nil) {
         if let target = tracked {
             guard let now = editor.capture(excluding: excluded), target.matches(now) else { reset(); return }
         }
@@ -273,6 +295,8 @@ import AIIntegration
         }
         session.cancel()
         show(nil, nil)
+        schedule()
+        PopupTiming.end(.loading, since: clickStart)
         let provider: SuggestionProvider
         do {
             switch defaults.string(forKey: "provider") {
@@ -305,7 +329,7 @@ import AIIntegration
     }
 
     @objc func manual() {
-        guard !paused else { return }
+        guard !paused, suspended.isEmpty else { return }
         reset()
         modal = true
         let field = NSTextField(string: "")
@@ -313,7 +337,7 @@ import AIIntegration
         let accepted = prompt("확인할 문장", fields: [field], button: "제안 보기")
         modal = false
         let source = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
-        if accepted && !source.isEmpty {
+        if accepted && !source.isEmpty && !paused && suspended.isEmpty {
             overlay.enableKeyboardNavigation()
             begin(source: source, mode: WritingMode.automatic(source), rect: fallbackRect())
         }
@@ -493,7 +517,8 @@ if CommandLine.arguments.contains("--accessibility-status") {
 MainActor.assumeIsolated {
     let application = NSApplication.shared
     application.setActivationPolicy(.accessory)
-    let delegate = App(editor: EditorMonitor())
+    let measurePolling = PopupTiming.enabled && CommandLine.arguments.contains("--measure-polling")
+    let delegate = App(editor: EditorMonitor(useNotifications: !measurePolling))
     application.delegate = delegate
     withExtendedLifetime(delegate) { application.run() }
 }
