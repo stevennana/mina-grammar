@@ -38,15 +38,15 @@ Pass the same value to the DMG script, which rebuilds the app.
 
 ```sh
 APP_NAME="Steven's Grammar" ./scripts/package-dmg.sh --local
-(cd .build/releases && shasum -a 256 -c "Steven's Grammar-0.0.16.dmg.sha256")
+(cd .build/releases && shasum -a 256 -c "Steven's Grammar-0.0.17.dmg.sha256")
 ```
 
 | Item | Result |
 |---|---|
 | App bundle | `.build/Steven's Grammar.app` |
 | Finder display name and settings title | `Steven's Grammar` and `Steven's Grammar Settings` |
-| Installer | `.build/releases/Steven's Grammar-0.0.16.dmg` |
-| Mounted volume | `Steven's Grammar 0.0.16` |
+| Installer | `.build/releases/Steven's Grammar-0.0.17.dmg` |
+| Mounted volume | `Steven's Grammar 0.0.17` |
 | Image contents | `Steven's Grammar.app` and an Applications shortcut |
 
 These builds share a bundle identity, preferences, and Keychain services. The diagnostic storage directory and bundle ID retain their historical internal identifiers so an upgrade can read existing records and settings. The executable is always `MinaGrammar`. Run one copy at a time and check Accessibility permission after installation. Names cannot contain slashes, colons, or control characters.
@@ -55,7 +55,7 @@ These builds share a bundle identity, preferences, and Keychain services. The di
 
 ```sh
 ./scripts/package-dmg.sh --local
-(cd .build/releases && shasum -a 256 -c MinaGrammar-0.0.16.dmg.sha256)
+(cd .build/releases && shasum -a 256 -c MinaGrammar-0.0.17.dmg.sha256)
 ```
 
 Copy the app to Applications, eject the DMG, and test the installed copy. For a custom name:
@@ -65,7 +65,7 @@ codesign --verify --strict "/Applications/Steven's Grammar.app"
 "/Applications/Steven's Grammar.app/Contents/MacOS/MinaGrammar" --accessibility-status
 ```
 
-Ad hoc signing requires no paid membership. The published 0.0.16 asset uses this ad hoc build path. For a Developer ID signed and notarized distribution, configure a Developer ID Application signing identity in `SIGN_IDENTITY` and a notarytool Keychain profile in `NOTARY_PROFILE`, then run `./scripts/package-dmg.sh` without `--local`. [VERSION](../VERSION) sets the release version. `BUILD_NUMBER` defaults to 1.
+Ad hoc signing requires no paid membership. The published 0.0.17 asset uses this ad hoc build path. For a Developer ID signed and notarized distribution, configure a Developer ID Application signing identity in `SIGN_IDENTITY` and a notarytool Keychain profile in `NOTARY_PROFILE`, then run `./scripts/package-dmg.sh` without `--local`. [VERSION](../VERSION) sets the release version. `BUILD_NUMBER` defaults to 1.
 
 ## Providers and tests
 

@@ -2,7 +2,7 @@
 
 ## Current scope
 
-[Version 0.0.16](https://github.com/stevennana/mina-grammar/releases/tag/v0.0.16) ships an Apple Silicon DMG. TextEdit and Notes support direct replacement on tested plain-text surfaces. Messages supports targeted paste in the composer. Safari defaults to Copy, with Insert available by app preference. Chrome and VS Code remain conditional. The [support register](editor-support-register.md) tracks configuration limits and the deferred delayed-paste case. Developer ID signing and notarization remain open.
+[Version 0.0.17](https://github.com/stevennana/mina-grammar/releases/tag/v0.0.17) ships an Apple Silicon DMG. TextEdit and Notes support direct replacement on tested plain-text surfaces. Messages and the Slack desktop composer support targeted paste on the tested surfaces. Safari defaults to Copy, with Insert available by app preference. Chrome and VS Code remain conditional. The [support register](editor-support-register.md) tracks configuration limits and the deferred delayed-paste case. Developer ID signing and notarization remain open.
 
 ## Release history
 
@@ -24,6 +24,7 @@
 | 0.0.14 | Inline Insert follows the effective app mode, including unregistered editors | Two disposable editor runs verified button insertion with Undo and a single ignored write with an incident alert. Notes passed replacement and Undo. The Messages rerun stopped before editing because its draft already contained text. |
 | 0.0.15 | Field-based direct replacement or native paste | Installed app passed the 19-case Safari/TextEdit suite. Messages and Notes passed replacement and Undo. Fresh Chrome and Code profiles exposed different limits depending on accessibility configuration. [Support register](editor-support-register.md) |
 | 0.0.16 | Preserve questions and requests in all writing modes | With the previous Refine prompt the live model answered a question about its name. The installed Safari search-field regression returned “What is your name?” for “what is your name?” and preserved the source. |
+| 0.0.17 | Slack desktop composer discovery and inline badge placement | Slack 4.53.292 exposed the focused composer after an application role query. The packaged app placed the badge beside plain paragraph text and passed Refine, Copy, Insert and single-step Undo in an unsent draft. |
 
 ## Milestones and gates
 
