@@ -13,6 +13,14 @@ import AIIntegration
     #expect(WritingMode.automatic("PR 리뷰 부탁합니다") == .translate)
 }
 
+@Test(arguments: ["\n", "\r\n", "\u{2029}"])
+func preservesParagraphBoundary(separator: String) throws {
+    let sentence = "목요일까지 초안을 보내 주세요."
+    let text = ["Keep this line.", sentence, "Keep the last line."].joined(separator: separator)
+    let expected = (text as NSString).range(of: sentence)
+    #expect(Sentence.range(in: text, selection: NSRange(location: expected.location + 3, length: 0)) == expected)
+}
+
 @Test func endpointValidation() throws {
     for url in ["http://localhost", "https://user@example.com", "https://example.com?token=x"] {
         #expect(throws: ProviderFailure.self) { try Claude(model: "model", key: "example", baseURL: url) }

@@ -25,6 +25,11 @@ public enum Sentence {
                 stop.pointee = true
             }
         }
-        return result
+        guard let result else { return nil }
+        let content = CharacterSet.whitespacesAndNewlines.inverted
+        let first = source.rangeOfCharacter(from: content, options: [], range: result)
+        guard first.location != NSNotFound else { return nil }
+        let last = source.rangeOfCharacter(from: content, options: .backwards, range: result)
+        return NSRange(location: first.location, length: NSMaxRange(last) - first.location)
     }
 }
