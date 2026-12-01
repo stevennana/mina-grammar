@@ -6,7 +6,7 @@ Applies to inline sessions and Compose. Switching to another app tests dismissal
 
 A card belongs to one editing session. Capture the app instance, window/document, field, sentence range and source, caret and selection. Track geometry independently. Duplicate sentences in different lines or documents have different owners.
 
-Show a single badge after 500 ms of stability and local candidate detection. A badge alone makes zero AI requests. Clicking it or explicitly invoking Check current sentence opens one card. Keep it open while the user reads. Moving the caret by one character, even to a different visual line in the same sentence, invalidates the old target. Moving the pointer away from a button alone does not.
+Show a single badge after 500 ms of stability and local candidate detection. A badge alone makes zero AI requests. Clicking it or invoking Check current sentence in developer mode opens one card. Keep it open while the user reads. Moving the caret by one character, even to a different visual line in the same sentence, invalidates the old target. Moving the pointer away from a button alone does not.
 
 ## States and transitions
 

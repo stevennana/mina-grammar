@@ -61,8 +61,11 @@ import AIIntegration
         status.button?.toolTip = interrupted ? displayName + " · The previous session may have ended unexpectedly. See Settings → Diagnostics." : displayName
         status.button?.setAccessibilityLabel(displayName + " writing menu")
         let menu = NSMenu()
+        if CommandLine.arguments.contains("--dev-mode") {
+            menu.addItem(withTitle: "Check current sentence", action: #selector(current), keyEquivalent: "").target = self
+        }
         for (title, action) in [
-            ("Check current sentence", #selector(current)), ("Compose…", #selector(manual)),
+            ("Compose…", #selector(manual)),
             ("Pause", #selector(pause(_:))), ("Settings…", #selector(settings)), ("Quit", #selector(quit))
         ] {
             if action == #selector(settings) { menu.addItem(.separator()) }

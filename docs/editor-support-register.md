@@ -32,7 +32,7 @@ Track evidence status (untested, conditional, passed, failed, or under review) s
 |---|---|
 | Replace or undo fails | Keep verified reads, suggestions, and copy. Show **C**. Hide Apply and leave Tab to the editor. |
 | Character geometry missing | Place the button at a visible field edge if target ownership is known. Close when visibility becomes uncertain. Mark available result actions. Keep geometry details in the register. |
-| No usable body | No inline UI or automatic request. An explicit Check current sentence may lead to Compose. Its result supports copy. |
+| No usable body | No inline UI or automatic request. The user can open Compose from the menu. Its result supports copy. |
 | Unsafe surface within an otherwise usable app | Exclude just that surface before reading its body when metadata can distinguish it. Explain the reason in settings or on explicit invocation. |
 | No safe automatic path anywhere in the app | Proposed policy lists it under read-only compatibility exclusions. Stop observation, reads, requests, writes, and Tab capture. Independent Compose remains available for text the user enters manually. |
 

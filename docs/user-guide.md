@@ -34,7 +34,7 @@ Use **Save** to apply your changes or **Cancel** to discard them. Turning off th
 
 ## Write, copy, and apply
 
-- Pause after typing Korean to see **Translate**. An English error candidate offers **Correct**. Select grammatical English to **Refine** it. If no button appears, choose **Aa → Check current sentence**.
+- Pause after typing Korean to see **Translate**. An English error candidate offers **Correct**. Select grammatical English to **Refine** it. If no button appears, use **Aa → Compose…** and enter the text.
 - Switch modes in the open card. Refine shows the source and proposal, with removed and added words marked. **No changes needed.** means that the provider returned the source unchanged.
 - In plain-text TextEdit documents, click **Apply** or press **Tab** to replace only the target sentence or selection. **⌘Z** undoes that edit. In verified Safari fields, click **Copy** and paste the result yourself.
 - Press **Esc** to dismiss it. Moving the caret or switching apps ends the previous session. Use **Aa → Pause** to suspend observation.
