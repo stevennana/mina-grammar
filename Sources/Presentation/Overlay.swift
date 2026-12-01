@@ -7,8 +7,13 @@ private final class OverlayContent<Content: View>: NSHostingView<Content> {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }
 
+private final class SuggestionPanel: NSPanel {
+    var keyboardNavigation = false
+    override var canBecomeKey: Bool { keyboardNavigation }
+}
+
 @MainActor public final class Overlay {
-    private let panel = NSPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel],
+    private let panel = SuggestionPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel],
                                 backing: .buffered, defer: false)
     public init() {
         panel.level = .floating
@@ -19,10 +24,16 @@ private final class OverlayContent<Content: View>: NSHostingView<Content> {
         panel.isReleasedWhenClosed = false
     }
     public var containsMouse: Bool { panel.isVisible && panel.frame.contains(NSEvent.mouseLocation) }
-    public func hide() { panel.orderOut(nil); panel.contentView = nil }
+    public func enableKeyboardNavigation() { panel.keyboardNavigation = true }
+
+    public func hide() {
+        panel.orderOut(nil)
+        panel.keyboardNavigation = false
+        panel.contentView = nil
+    }
 
     public func badge(mode: WritingMode, at rect: CGRect, click: @escaping () -> Void) {
-        show(Button(mode.rawValue, action: click).controlSize(.small).padding(3), at: rect)
+        show(Button(mode.rawValue, action: click).accessibilityHint("현재 문장의 AI 제안 보기").controlSize(.small).padding(3), at: rect)
     }
 
     public func card(source: String, mode: WritingMode, at rect: CGRect, output: String?, failure: SuggestionFailure?,
@@ -54,7 +65,7 @@ private final class OverlayContent<Content: View>: NSHostingView<Content> {
                     }.frame(maxHeight: 160)
                     HStack {
                         Button("복사", action: copy)
-                        if let apply { Button("적용", action: apply) }
+                        if let apply { Button("적용", action: apply).keyboardShortcut(.return, modifiers: [.command]) }
                     }
                 }
             } else if let failure {
@@ -76,6 +87,11 @@ private final class OverlayContent<Content: View>: NSHostingView<Content> {
                 }
             } else { ProgressView("제안을 가져오는 중…").controlSize(.small) }
         }.padding(14).frame(width: 340), at: rect)
+        if NSWorkspace.shared.isVoiceOverEnabled {
+            let announcement = failure?.message ?? (output == nil ? "제안을 가져오는 중" : "제안이 준비됐습니다")
+            NSAccessibility.post(element: panel, notification: .announcementRequested,
+                                 userInfo: [.announcement: announcement, .priority: NSAccessibilityPriorityLevel.medium.rawValue])
+        }
     }
 
     private func markChanges(in output: String, comparedTo source: String, removed: Bool = false) -> AttributedString {
@@ -101,6 +117,10 @@ private final class OverlayContent<Content: View>: NSHostingView<Content> {
         panel.setContentSize(size)
         move(to: rect)
         panel.orderFrontRegardless()
+        if panel.keyboardNavigation {
+            panel.makeKey()
+            panel.selectNextKeyView(nil)
+        }
     }
 
     public func move(to rect: CGRect) {

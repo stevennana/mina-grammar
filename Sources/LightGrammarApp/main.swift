@@ -35,6 +35,7 @@ import AIIntegration
         status = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         status.button?.title = "Aa"
         status.button?.toolTip = "Light Grammar"
+        status.button?.setAccessibilityLabel("Light Grammar 글쓰기 메뉴")
         let menu = NSMenu()
         for (title, action) in [
             ("현재 문장 확인", #selector(current)), ("직접 입력…", #selector(manual)),
@@ -169,6 +170,7 @@ import AIIntegration
         if automatic == .correct { issue = LocalGrammarChecker.issue(in: target.text) }
         let mode: WritingMode = automatic == .correct && issue == nil && target.selected ? .refine : automatic
         badgeMode = mode
+        overlay.enableKeyboardNavigation()
         let anchor = target.anchor(relativeRange: nil)
         let rect = anchor ?? fallbackRect()
         fallbackAnchor = anchor == nil ? rect : nil
@@ -260,7 +262,10 @@ import AIIntegration
         let accepted = prompt("확인할 문장", fields: [field], button: "제안 보기")
         modal = false
         let source = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
-        if accepted && !source.isEmpty { begin(source: source, mode: WritingMode.automatic(source), rect: fallbackRect()) }
+        if accepted && !source.isEmpty {
+            overlay.enableKeyboardNavigation()
+            begin(source: source, mode: WritingMode.automatic(source), rect: fallbackRect())
+        }
     }
 
     func prompt(_ title: String, fields: [NSTextField], button: String) -> Bool {

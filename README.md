@@ -2,6 +2,10 @@
 
 macOS 편집기에서 문장 옆 버튼을 눌러 한국어를 영어로 번역하거나 영어를 교정·다듬는 메뉴 막대 앱입니다. AI 공급자는 교체할 수 있으며 첫 실제 어댑터는 Anthropic Messages API를 사용합니다.
 
+## 0.0.1 로컬 테스트용 DMG
+
+`./scripts/package-dmg.sh --local`을 실행하면 `.build/releases/LightGrammar-0.0.1.dmg`와 SHA-256 파일이 생성됩니다. DMG에서 LightGrammar를 Applications로 복사한 뒤 이미지를 추출하고 앱을 실행합니다. 이 버전은 Apple Silicon에서 검증한 로컬 서명 빌드이며 Apple 공증은 후속 릴리스에서 진행합니다.
+
 ## 개발 빌드 실행
 
 Swift 6 도구와 macOS 13 이상을 대상으로 합니다. 이 개발 빌드는 macOS 15.6.1, Apple Silicon, Swift 6.1.2에서 빌드했습니다. 저장소 루트에서 다음을 실행합니다.
