@@ -13,6 +13,8 @@ import AIIntegration
     init(editor: any EditorAccess) { self.editor = editor }
     let session = SuggestionSession()
     let defaults = UserDefaults.standard
+    lazy var exampleProvider = Examples(delayMilliseconds: defaults.integer(forKey: "exampleDelayMS"),
+                                 failFirst: defaults.bool(forKey: "exampleFailFirst"))
     var status: NSStatusItem!
     var timer: Timer?
     let popup = PopupSession()
@@ -163,7 +165,9 @@ import AIIntegration
         guard let target = editor.capture(excluding: excluded) else { manual(); return }
         reset()
         popup.track(target)
-        let mode = WritingMode.automatic(target.text)
+        let automatic = WritingMode.automatic(target.text)
+        if automatic == .correct { issue = LocalGrammarChecker.issue(in: target.text) }
+        let mode: WritingMode = automatic == .correct && issue == nil && target.selected ? .refine : automatic
         badgeMode = mode
         let anchor = target.anchor(relativeRange: nil)
         let rect = anchor ?? fallbackRect()
@@ -192,9 +196,9 @@ import AIIntegration
         }
         if owner != nil { editorDismissal.start(dismiss: close) }
         dismissal.start(outside: { [weak self] in self?.overlay.containsMouse == false }, dismiss: close)
-        func show(_ output: String?, _ message: String?) {
+        func show(_ output: String?, _ failure: SuggestionFailure?) {
             guard valid() else { return }
-            if output != nil || message != nil { popup.finish(ticket, success: output != nil) }
+            if output != nil || failure != nil { popup.finish(ticket, success: output != nil) }
             var apply: (() -> Void)?
             if let owner, let output, owner.canApply {
                 apply = { [weak self] in
@@ -205,7 +209,11 @@ import AIIntegration
                     if !success { NSSound.beep() }
                 }
             }
-            overlay.card(source: source, mode: mode, at: lastRect ?? rect, output: output, message: message, copy: {
+            let keychain = defaults.string(forKey: "provider") == "keychain"
+            let hint = keychain ? "키체인에 저장할 모델과 키를 입력하세요." :
+                "셸의 ANTHROPIC_API_KEY, ANTHROPIC_MODEL, ANTHROPIC_BASE_URL을 확인하고 앱을 다시 실행하세요."
+            overlay.card(source: source, mode: mode, at: lastRect ?? rect, output: output, failure: failure,
+                         settingsHint: hint, configure: keychain ? { [weak self] in if valid() { self?.settings() } } : nil, copy: {
                 if let output, valid() {
                     NSPasteboard.general.clearContents()
                     NSPasteboard.general.setString(output, forType: .string)
@@ -213,6 +221,7 @@ import AIIntegration
                 }
             }, apply: apply, close: close, request: { [weak self] next in
                 guard let self, valid() else { return }
+                if case .retry(let date) = failure?.recovery, let date, Date() < date { return }
                 self.begin(source: source, mode: next, rect: self.lastRect ?? rect)
             })
         }
@@ -221,23 +230,23 @@ import AIIntegration
         let provider: SuggestionProvider
         do {
             switch defaults.string(forKey: "provider") {
-            case "examples": provider = Examples(delayMilliseconds: defaults.integer(forKey: "exampleDelayMS"))
+            case "examples": provider = exampleProvider
             case "keychain":
                 guard let model = defaults.string(forKey: "model"), let key = Secret.read() else {
-                    throw ProviderFailure("메뉴에서 Claude 연결을 설정하세요.")
+                    throw SuggestionFailure.configuration
                 }
                 provider = try Claude(model: model, key: key)
             default:
                 if let environment = try Claude.fromEnvironment() { provider = environment }
                 else if defaults.string(forKey: "provider") == "environment" {
-                    throw ProviderFailure("환경 변수를 export한 터미널에서 앱 실행 파일을 시작하세요.")
+                    throw SuggestionFailure.configuration
                 } else { provider = Examples() }
             }
-        } catch { show(nil, error.localizedDescription); return }
+        } catch { show(nil, (error as? SuggestionFailure) ?? .invalidReply); return }
         session.start(source, mode: mode, provider: provider) { result in
             switch result {
             case .success(let output): show(output, nil)
-            case .failure(let error): show(nil, error.localizedDescription)
+            case .failure(let error): show(nil, (error as? SuggestionFailure) ?? .invalidReply)
             }
         }
     }

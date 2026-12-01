@@ -30,6 +30,8 @@ LIGHT_GRAMMAR_LIVE_TEST=1 swift test --disable-xctest --filter liveProvider
 
 기본 테스트는 UTF-16 범위·한영 혼용, 요청 교체, 엔드포인트 검증을 다룹니다. 실제 연결 테스트는 영어 교정 결과와 번역·다듬기 결과의 기한·대상을 검사합니다.
 
+오류 복구 UI는 실행 인자 `-provider examples -exampleFailFirst YES`로 재현할 수 있습니다. TextEdit에서 `I just wanted to ask if you could share the draft.`를 선택하고 다듬기를 누르면 첫 요청이 실패합니다. 같은 위치에서 다시 시도하면 예제 제안이 표시됩니다.
+
 ## 프로젝트 문서
 
 - [개발 설계서](docs/development-design.md)

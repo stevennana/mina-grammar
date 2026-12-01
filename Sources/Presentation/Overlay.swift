@@ -1,6 +1,7 @@
 import AppKit
 import SwiftUI
 import Domain
+import Application
 
 private final class OverlayContent<Content: View>: NSHostingView<Content> {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
@@ -24,7 +25,8 @@ private final class OverlayContent<Content: View>: NSHostingView<Content> {
         show(Button(mode.rawValue, action: click).controlSize(.small).padding(3), at: rect)
     }
 
-    public func card(source: String, mode: WritingMode, at rect: CGRect, output: String?, message: String?,
+    public func card(source: String, mode: WritingMode, at rect: CGRect, output: String?, failure: SuggestionFailure?,
+                     settingsHint: String, configure: (() -> Void)?,
                      copy: @escaping () -> Void, apply: (() -> Void)?, close: @escaping () -> Void,
                      request: @escaping (WritingMode) -> Void) {
         show(VStack(alignment: .leading, spacing: 10) {
@@ -40,23 +42,44 @@ private final class OverlayContent<Content: View>: NSHostingView<Content> {
             if let output {
                 if output == source { Text("수정할 부분이 없습니다.") }
                 else {
-                    ScrollView { Text(highlight(output, source: source, mode: mode)).frame(maxWidth: .infinity, alignment: .leading) }
-                        .frame(maxHeight: 140)
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 4) {
+                            if mode == .refine {
+                                Text("원문").font(.caption).foregroundStyle(.secondary)
+                                Text(markChanges(in: source, comparedTo: output, removed: true))
+                                Text("제안").font(.caption).foregroundStyle(.secondary).padding(.top, 4)
+                            }
+                            Text(mode == .translate ? AttributedString(output) : markChanges(in: output, comparedTo: source))
+                        }.frame(maxWidth: .infinity, alignment: .leading)
+                    }.frame(maxHeight: 160)
                     HStack {
                         Button("복사", action: copy)
                         if let apply { Button("적용", action: apply) }
                     }
                 }
-            } else if let message {
-                Text(message)
-                Button("다시 시도") { request(mode) }
+            } else if let failure {
+                Text(failure.message)
+                switch failure.recovery {
+                case .settings:
+                    Text(settingsHint).font(.caption)
+                    if let configure { Button("연결 설정", action: configure) }
+                case .retry(let date):
+                    if let date, date > Date() {
+                        TimelineView(.periodic(from: .now, by: 1)) { clock in
+                            VStack(alignment: .leading) {
+                                Text("재시도 가능 시각 " + date.formatted(date: .abbreviated, time: .standard)).font(.caption)
+                                Button("다시 시도") { request(mode) }.disabled(clock.date < date)
+                            }
+                        }
+                    } else { Button("다시 시도") { request(mode) } }
+                case .close: EmptyView()
+                }
             } else { ProgressView("제안을 가져오는 중…").controlSize(.small) }
         }.padding(14).frame(width: 340), at: rect)
     }
 
-    private func highlight(_ output: String, source: String, mode: WritingMode) -> AttributedString {
+    private func markChanges(in output: String, comparedTo source: String, removed: Bool = false) -> AttributedString {
         var value = AttributedString(output)
-        guard mode != .translate else { return value }
         let original = source.split(whereSeparator: { $0.isWhitespace }).map(String.init)
         let spans = output.split(whereSeparator: { $0.isWhitespace })
         let changes = spans.map(String.init).difference(from: original)
@@ -65,7 +88,7 @@ private final class OverlayContent<Content: View>: NSHostingView<Content> {
             let word = spans[offset]
             if let start = AttributedString.Index(word.startIndex, within: value),
                let end = AttributedString.Index(word.endIndex, within: value) {
-                value[start..<end].inlinePresentationIntent = .stronglyEmphasized
+                value[start..<end].inlinePresentationIntent = removed ? .strikethrough : .stronglyEmphasized
             }
         }
         return value

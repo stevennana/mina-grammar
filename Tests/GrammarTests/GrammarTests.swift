@@ -23,7 +23,7 @@ func preservesParagraphBoundary(separator: String) throws {
 
 @Test func endpointValidation() throws {
     for url in ["http://localhost", "https://user@example.com", "https://example.com?token=x"] {
-        #expect(throws: ProviderFailure.self) { try Claude(model: "model", key: "example", baseURL: url) }
+        #expect(throws: SuggestionFailure.self) { try Claude(model: "model", key: "example", baseURL: url) }
     }
     #expect(try Claude.fromEnvironment([:]) == nil)
 }
