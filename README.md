@@ -48,6 +48,8 @@ LIGHT_GRAMMAR_LIVE_TEST=1 swift test --disable-xctest --filter liveProvider
 
 ## 프로젝트 문서
 
+- [오류 안내와 진단 로그 내보내기 설계](docs/error-reporting.md)
+
 - [문체 지시문과 앱별 기본값 설계](docs/writing-style-profiles.md)
 
 - [개발 설계서](docs/development-design.md)
