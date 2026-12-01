@@ -96,7 +96,6 @@ public struct SettingsView: View {
                         Text("터미널에서 실행하면 ANTHROPIC_API_KEY와 ANTHROPIC_BASE_URL을 읽습니다.").foregroundStyle(.secondary)
                     }
                 }.formStyle(.grouped).tabItem { Label("AI 연결", systemImage: "network") }
-                DiagnosticsView(diagnostics: diagnostics, export: export).tabItem { Label("진단", systemImage: "stethoscope") }
                 StyleSettings(styles: $draft.styles, chooseApp: chooseApp, appName: appName).tabItem { Label("문체", systemImage: "text.quote") }
                 Form {
                     HStack {
@@ -116,6 +115,7 @@ public struct SettingsView: View {
                         }
                     }
                 }.formStyle(.grouped).tabItem { Label("편집기", systemImage: "text.cursor") }
+                DiagnosticsView(diagnostics: diagnostics, export: export).tabItem { Label("진단", systemImage: "stethoscope") }
             }
             if let error { Text(error).foregroundStyle(.red).padding(.horizontal) }
             HStack {
