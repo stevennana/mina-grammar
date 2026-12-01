@@ -74,3 +74,9 @@ SF-01, CH-01/02, and VS-01 now supply a Copy default in Settings. These hosts ha
 ## TODO
 
 - [ ] Handle delayed consumption of native Paste commands. Deferred for the 0.0.16 merge. A test editor that waited 1.2 seconds inserted newly copied text or wrote to the newly focused field. Each case dispatched Paste once. Close this item when both opt-in installed-app tests (`--late-copy` and `--late-focus`) preserve the intended text and target without a second dispatch.
+
+## Slack desktop composer · 0.0.17
+
+On Slack 4.53.292 and macOS 15.6.1 the first focused-element lookup returned no element. Reading the application role exposed an AXTextArea for the Quill composer. The Slack adapter repeats the focus lookup after a role query when necessary. The existing placement logic uses the visible field edge when character bounds are empty.
+
+Run `scripts/test-editors.sh /Applications/MinaGrammar.app --slack` with Mina Grammar closed and a focused, unsent disposable Slack draft containing only `I just wanted to ask if you could share the draft.`. The local examples provider exercises Refine, Copy, Insert and Undo. This case covers the desktop composer. Threads, canvas editors and other Slack releases need separate verification.

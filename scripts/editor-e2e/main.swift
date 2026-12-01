@@ -186,7 +186,7 @@ func textEditCase(_ app: InstalledApp, directory: URL, actions: String = "both")
 func run() throws {
     let option = CommandLine.arguments.count == 4 ? CommandLine.arguments[3] : ""
     let live = option == "--live"
-    guard CommandLine.arguments.count == 3 || (CommandLine.arguments.count == 4 && ["--tab-insert", "--live", "--late-copy", "--late-focus", "--notes", "--messages", "--unregistered", "--ignore-write", "--paste", "--chrome", "--vscode", "--chrome-default", "--vscode-default"].contains(option)) else {
+    guard CommandLine.arguments.count == 3 || (CommandLine.arguments.count == 4 && ["--slack", "--tab-insert", "--live", "--late-copy", "--late-focus", "--notes", "--messages", "--unregistered", "--ignore-write", "--paste", "--chrome", "--vscode", "--chrome-default", "--vscode-default"].contains(option)) else {
         throw TestFailure("Expected a bundle, a fixture template and at most one documented editor test option")
     }
     guard AXIsProcessTrusted() else { throw TestFailure("Driver requires Accessibility permission") }
@@ -206,6 +206,10 @@ func run() throws {
     if option.hasPrefix("--chrome") || option.hasPrefix("--vscode") {
         try isolatedEditor(bundle: bundle, directory: dir, html: html, chrome: option.hasPrefix("--chrome"),
                            forceAccessibility: !option.hasSuffix("-default"))
+        return
+    }
+    if option == "--slack" {
+        try slackComposer(bundle: bundle, directory: dir)
         return
     }
     if option == "--tab-insert" {
@@ -299,7 +303,7 @@ var report: [String: Any] = ["passed": failure == nil, "cases": results, "os": P
 if CommandLine.arguments.count >= 2, let bundle = Bundle(url: URL(fileURLWithPath: CommandLine.arguments[1])) {
     report["version"] = bundle.object(forInfoDictionaryKey: "CFBundleShortVersionString")
 }
-for id in ["com.apple.Safari", "com.apple.TextEdit", "com.apple.Notes", "com.apple.MobileSMS"] {
+for id in ["com.apple.Safari", "com.apple.TextEdit", "com.apple.Notes", "com.apple.MobileSMS", "com.tinyspeck.slackmacgap"] {
     if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) {
         report[id] = Bundle(url: url)?.object(forInfoDictionaryKey: "CFBundleShortVersionString")
     }

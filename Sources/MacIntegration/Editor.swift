@@ -35,11 +35,15 @@ class AXTarget: EditorTarget {
         self.text = text
     }
 
+    class func focusedElement(in root: AXUIElement) -> AXUIElement? {
+        guard let raw = attribute(root, kAXFocusedUIElementAttribute), CFGetTypeID(raw) == AXUIElementGetTypeID() else { return nil }
+        return (raw as! AXUIElement)
+    }
+
     class func accepts(_ element: AXUIElement) -> Bool { true }
 
     class func capture(from root: AXUIElement, appID: String) -> AXTarget? {
-        guard let raw = attribute(root, kAXFocusedUIElementAttribute), CFGetTypeID(raw) == AXUIElementGetTypeID() else { return nil }
-        let element = raw as! AXUIElement
+        guard let element = focusedElement(in: root) else { return nil }
         if let window = attribute(element, kAXWindowAttribute), CFGetTypeID(window) == AXUIElementGetTypeID(),
            attribute(window as! AXUIElement, kAXMinimizedAttribute) as? Bool == true { return nil }
         if attribute(element, kAXSubroleAttribute) as? String == kAXSecureTextFieldSubrole {
@@ -170,7 +174,8 @@ enum AXEditor {
         TextEditTarget.bundleID: TextEditTarget.self,
         SafariTarget.bundleID: SafariTarget.self,
         NotesTarget.bundleID: NotesTarget.self,
-        MessagesTarget.bundleID: MessagesTarget.self
+        MessagesTarget.bundleID: MessagesTarget.self,
+        SlackTarget.bundleID: SlackTarget.self
     ]
 
     public static func capture(excluding: Set<String>) -> AXTarget? {
