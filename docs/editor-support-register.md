@@ -68,6 +68,9 @@ SF-01, CH-01/02, and VS-01 now supply a Copy default in Settings. These hosts ha
 
 ## Pre-merge checks on macOS 15.6.1
 
-- Blocking: an unregistered editor queued Paste and read the general pasteboard 1.2 seconds later. Copying a synthetic string before that read inserted the newly copied string into the original field. Moving to a second field caused the queued command to write there. Each test observed exactly one paste dispatch. The editor owns delivery after dispatch. Extending the verification timeout cannot bind the payload or the recipient. Reproduce with the opt-in `--late-copy` and `--late-focus` installed-app cases.
 - Safari 18.6: tab A rejected a paste while tab B contained identical source text. The feature build gates incident UI on the editor field and original location. In the `--tab-insert` case, B retained its text and displayed neither A's card nor its alert.
 - Live OpenRouter: the Korean question asking for a name translated to “What is your name?” and the built-in Customer support style refined the invoice request to “Could you please send me the invoice?”.
+
+## TODO
+
+- [ ] Handle delayed consumption of native Paste commands. Deferred for the 0.0.16 merge. A test editor that waited 1.2 seconds inserted newly copied text or wrote to the newly focused field. Each case dispatched Paste once. Close this item when both opt-in installed-app tests (`--late-copy` and `--late-focus`) preserve the intended text and target without a second dispatch.
