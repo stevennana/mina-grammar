@@ -12,7 +12,7 @@ struct EditorPolicyTable: View {
     var body: some View {
         Section("App permissions") {
             TextField("Find an app", text: $query)
-            Text("Insert includes Copy. Fields without direct replacement support offer Copy only.")
+            Text("Insert includes Copy. Insert attempts to replace the original text in the editor.")
                 .font(.caption).foregroundStyle(.secondary)
             ForEach(rows, id: \.id) { row in
                 HStack {
@@ -37,7 +37,7 @@ struct EditorPolicyTable: View {
     }
 
     private var rows: [(id: String, name: String)] {
-        let ids = discovered.ids.union(addedAppIDs).union(policy.overrides.keys).union(policy.excluded).union(policy.insertCapable)
+        let ids = discovered.ids.union(addedAppIDs).union(policy.overrides.keys).union(policy.excluded).union(policy.knownAppIDs)
         return ids.map { (id: $0, name: appName($0)) }
             .filter { query.isEmpty || $0.name.localizedCaseInsensitiveContains(query) || $0.id.localizedCaseInsensitiveContains(query) }
             .sorted { $0.name == $1.name ? $0.id < $1.id : $0.name.localizedStandardCompare($1.name) == .orderedAscending }

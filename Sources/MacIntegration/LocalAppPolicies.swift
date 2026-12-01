@@ -5,6 +5,8 @@ public struct LocalAppPolicies {
     // See docs/editor-support-register.md (SF-01, CH-01/02, VS-01).
     // These are defaults for tested hosts, independent of per-field write capability.
     private static let compatibilityDefaults: [String: AppActions] = [
+        TextEditTarget.bundleID: .insert,
+        NotesTarget.bundleID: .insert,
         SafariTarget.bundleID: .copy,
         MessagesTarget.bundleID: .copy,
         "com.google.Chrome": .copy,
@@ -23,7 +25,7 @@ public struct LocalAppPolicies {
             for id in defaults.stringArray(forKey: "excluded") ?? [] { migrated[id] = .exclude }
             modes = migrated
         }
-        return AppActionPolicy(overrides: modes, insertCapable: AXEditor.insertCapableAppIDs,
+        return AppActionPolicy(overrides: modes,
                                compatibilityDefaults: Self.compatibilityDefaults)
     }
 

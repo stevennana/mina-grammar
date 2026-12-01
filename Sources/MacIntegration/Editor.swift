@@ -60,9 +60,25 @@ class AXTarget: EditorTarget {
     }
 
     var diagnosticEditor: DiagnosticEditor { .other }
-    class var supportsInsertion: Bool { false }
-    var canApply: Bool { false }
-    func apply(_ replacement: String, excluding: Set<String>) -> ApplyResult { .writeFailed }
+    func apply(_ replacement: String, excluding: Set<String>) -> ApplyResult {
+        guard AXIsProcessTrusted() else { return .permission }
+        guard let current = AXEditor.capture(excluding: excluding), current.matches(self) else { return .changed }
+        if selection.location != range.location || selection.length != range.length {
+            var span = CFRange(location: range.location, length: range.length)
+            guard let value = AXValueCreate(.cfRange, &span),
+                  AXUIElementSetAttributeValue(element, kAXSelectedTextRangeAttribute as CFString, value) == .success else { return .writeFailed }
+        }
+        guard let selected = AXEditor.capture(excluding: excluding), selected.sourceAppID == sourceAppID,
+              selected.window == window, selected.documentID == documentID, CFEqual(selected.element, element),
+              selected.selection.location == range.location, selected.selection.length == range.length,
+              selected.document.utf16.elementsEqual(document.utf16) else { return .changed }
+        let expected = (document as NSString).replacingCharacters(in: range, with: replacement)
+        guard AXUIElementSetAttributeValue(element, kAXSelectedTextAttribute as CFString, replacement as CFString) == .success,
+              let actual = attribute(element, kAXValueAttribute) as? String,
+              actual.utf16.elementsEqual(expected.utf16) else { return .uncertain }
+        return .success
+    }
+
     public var selected: Bool { selection.length > 0 }
 
     public func matches(_ other: any EditorTarget) -> Bool {
@@ -121,8 +137,6 @@ enum AXEditor {
         NotesTarget.bundleID: NotesTarget.self,
         MessagesTarget.bundleID: MessagesTarget.self
     ]
-
-    static var insertCapableAppIDs: Set<String> { Set(targets.filter { $0.value.supportsInsertion }.keys) }
 
     public static func capture(excluding: Set<String>) -> AXTarget? {
         guard AXIsProcessTrusted(), let app = NSWorkspace.shared.frontmostApplication,

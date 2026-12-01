@@ -24,7 +24,7 @@ Keep editor-specific initialization, geometry fixes, and write behavior in the a
 
 - An explicit action starts an AI request. Reject protected fields and excluded apps before reading the body. Keep text, results, style instructions, keys, and endpoint addresses out of diagnostic logs.
 - Bind a suggestion and its actions to the originating session. Discard late responses after departure or dismissal. Recheck identity, range, and text before a write. An uncertain write must never be retried automatically.
-- Enable Apply only for tested replacement paths with surrounding text preservation and single-step undo. Safari copy-only cards show C and leave Tab to the browser. Full-capability cards omit the marker.
+- Offer Insert for every captured inline target in Insert mode. Test replacement and undo before claiming compatibility. Safari copy-only cards show C and leave Tab to the browser. Full-capability cards omit the marker.
 - Resolve per-app style from the captured editor. Save preferences on explicit confirmation and use a snapshot for the open card. [Popup lifecycle](docs/popup-lifecycle.md) · [Styles](docs/writing-style-profiles.md) · [Diagnostics](docs/error-reporting.md)
 
 ## Verify and deliver

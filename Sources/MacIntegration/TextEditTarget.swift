@@ -1,6 +1,6 @@
 import Application
 
-final class TextEditTarget: AXSelectionWritableTarget {
+final class TextEditTarget: AXTarget {
     static let bundleID = "com.apple.TextEdit"
     override var diagnosticEditor: DiagnosticEditor { .textEdit }
 }

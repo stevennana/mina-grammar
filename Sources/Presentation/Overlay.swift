@@ -86,8 +86,8 @@ private final class SuggestionPanel: NSPanel {
                     HStack {
                         if let copy { Button("Copy", action: copy) }
                         if let apply {
-                            Button(editorTabAvailable || panel.keyboardNavigation ? "Apply ⇥" : "Apply") { _ = apply() }
-                                .accessibilityLabel("Apply")
+                            Button(editorTabAvailable || panel.keyboardNavigation ? "Insert ⇥" : "Insert") { _ = apply() }
+                                .accessibilityLabel("Insert")
                                 .help(editorTabAvailable || panel.keyboardNavigation ? "Press Tab to apply to the current sentence" : "Apply to the current sentence")
                                 .keyboardShortcut(.return, modifiers: [.command])
                         }

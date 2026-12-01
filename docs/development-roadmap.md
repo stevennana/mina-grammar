@@ -21,6 +21,7 @@ Version 0.0.9 introduces the Mina Grammar brand and English interface. TextEdit 
 | 0.0.11 | Single Exclude, Copy, or Insert policy per app and one-click popup exclusion | Insert includes Copy and uses the verified write capability of the active editor. |
 | 0.0.12 | Evidence-based policy defaults | Chrome, Safari and VS Code default to Copy. Explicit user choices take precedence and writes remain capability-gated. |
 | 0.0.13 | Notes body insertion and Messages composer qualification | Verified Tab replacement and Undo in Notes. In Messages verified Copy and preserved draft with an Insert preference. |
+| 0.0.14 | Inline Insert follows the effective app mode, including unregistered editors | Two disposable editor runs verified button insertion with Undo and a single ignored write with an incident alert. Notes passed replacement and Undo. The Messages rerun stopped before editing because its draft already contained text. |
 
 ## Milestones and gates
 

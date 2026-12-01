@@ -16,7 +16,14 @@ func safari(_ kind: String, html: String, directory: URL) throws -> FixtureWindo
     let url = directory.appendingPathComponent(title)
     try html.replacingOccurrences(of: "__KIND__", with: kind).write(to: url, atomically: true, encoding: .utf8)
     try runOpen(url, in: "Safari")
-    return try FixtureWindow(appID: "com.apple.Safari", title: title)
+    let window = try FixtureWindow(appID: "com.apple.Safari", title: title)
+    let field = try until("Fixture input did not load") { () -> AXUIElement? in
+        guard let focused = element(attr(window.root, kAXFocusedWindowAttribute)) else { return nil }
+        return find(focused, { attr($0, "AXDOMIdentifier") as? String == "field" })
+    }
+    try window.check()
+    _ = AXUIElementSetAttributeValue(field, kAXFocusedAttribute as CFString, kCFBooleanTrue)
+    return window
 }
 
 func targetRange(_ field: AXUIElement) -> CFRange? {
@@ -56,7 +63,7 @@ func browserCase(_ kind: String, app: InstalledApp, html: String, directory: URL
     }
     _ = try until("Suggestion did not arrive") { app.control("Copy") }
     try expect(app.availableActionsMarker == "C", "Missing copy-only C indicator")
-    try expect(app.control("Apply") == nil, "Copy-only surface offered direct write")
+    try expect(app.control("Insert") == nil, "Copy-only surface offered direct write")
     try app.copy(expected: answer, from: window)
     try expect(attr(field, kAXValueAttribute) as? String == original, "Copy edited the document")
     try expect(try app.count("request") == before + (retry ? 2 : 1), "Incorrect number of requests")
@@ -155,13 +162,13 @@ func textEditCase(_ app: InstalledApp, directory: URL, actions: String = "both")
     try app.press("Translate", from: window)
     if actions == "copy" {
         _ = try until("Missing copy action") { app.control("Copy") }
-        try expect(app.availableActionsMarker == "C" && app.control("Apply") == nil, "Copy policy offered a write")
+        try expect(app.availableActionsMarker == "C" && app.control("Insert") == nil, "Copy policy offered a write")
         try app.copy(expected: answer, from: window)
         try expect(attr(field,kAXValueAttribute) as? String == original, "Copy policy changed the document")
         record("TextEdit: Copy-only preference kept the original and offered C")
         return
     }
-    let applyButton = try until("No apply action") { app.control("Apply") }
+    let applyButton = try until("No apply action") { app.control("Insert") }
     try expect(app.availableActionsMarker == nil, "Wrong capability marker in TextEdit")
     try expect(app.control("Copy") != nil, "Wrong Copy availability in TextEdit")
     try expect((attr(applyButton, kAXHelpAttribute) as? String)?.contains("Tab") == true,
@@ -179,8 +186,8 @@ func textEditCase(_ app: InstalledApp, directory: URL, actions: String = "both")
 func run() throws {
     let option = CommandLine.arguments.count == 4 ? CommandLine.arguments[3] : ""
     let live = option == "--live"
-    guard CommandLine.arguments.count == 3 || (CommandLine.arguments.count == 4 && ["--live", "--notes", "--messages"].contains(option)) else {
-        throw TestFailure("Expected bundle, fixture template and optional --live, --notes or --messages")
+    guard CommandLine.arguments.count == 3 || (CommandLine.arguments.count == 4 && ["--live", "--notes", "--messages", "--unregistered", "--ignore-write"].contains(option)) else {
+        throw TestFailure("Expected bundle, fixture template and optional --live, --notes, --messages or --unregistered")
     }
     guard AXIsProcessTrusted() else { throw TestFailure("Driver requires Accessibility permission") }
     guard NSRunningApplication.runningApplications(withBundleIdentifier: "com.stevennana.LightGrammar").isEmpty else {
@@ -191,8 +198,8 @@ func run() throws {
     let dir = FileManager.default.temporaryDirectory.appendingPathComponent("MinaGrammar-E2E-" + UUID().uuidString)
     try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
     defer { try? FileManager.default.removeItem(at: dir) }
-    if option == "--notes" || option == "--messages" {
-        try preparedAppleEditor(bundle: bundle, directory: dir, notes: option == "--notes")
+    if ["--notes", "--messages", "--unregistered", "--ignore-write"].contains(option) {
+        try preparedEditor(bundle: bundle, directory: dir, option: option)
         return
     }
     if live {

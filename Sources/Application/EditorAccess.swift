@@ -11,7 +11,6 @@ public protocol EditorTarget {
     var fieldFrame: CGRect? { get }
     func matches(_ other: any EditorTarget) -> Bool
     func anchor(relativeRange: NSRange?) -> CGRect?
-    var canApply: Bool { get }
     func apply(_ replacement: String, excluding: Set<String>) -> ApplyResult
 }
 

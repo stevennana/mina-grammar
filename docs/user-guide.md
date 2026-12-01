@@ -28,7 +28,7 @@ Settings → Editor lists running regular apps at launch and adds newly activate
 |---|---|
 | Exclude | Skip automatic reads, suggestions, copying, and insertion for this app. Select Copy or Insert in Settings to resume. |
 | Copy | Show suggestions for readable fields and offer Copy only. Tab stays with the editor. |
-| Insert | Always includes Copy. Offer Apply and Tab when the active field and its adapter support verified replacement. Otherwise the result is copy-only. |
+| Insert | Always includes Copy. Show Insert and Copy with no C marker. Insert attempts one replacement at the original target. Some editors ignore it. |
 
 Messages, Chrome, Safari, and Visual Studio Code start in Copy mode because their tested input surfaces do not support verified replacement. TextEdit, Notes, and untested apps start in Insert mode. Saved choices take precedence over these defaults.
 
@@ -38,7 +38,7 @@ Use one of the three option buttons for each app, then **Save**. **Cancel** disc
 
 - Pause after typing Korean to see **Translate**. An English error candidate offers **Correct**. Select grammatical English to **Refine** it.
 - Switch modes in the open card. Refine shows the source and proposal, with removed and added words marked. **No changes needed.** means that the provider returned the source unchanged.
-- In plain-text TextEdit documents and plain text in the Notes body, click **Apply** or press **Tab** to replace only the target sentence or selection. **⌘Z** undoes that edit. In Messages drafts and verified Safari fields, click **Copy** and paste the result yourself.
+- In plain-text TextEdit documents and plain text in the Notes body, click **Insert** or press **Tab** to replace only the target sentence or selection. **⌘Z** undoes that edit. In Messages drafts and verified Safari fields, click **Copy** and paste the result yourself.
 - Press **Esc** to dismiss it. Moving the caret or switching apps ends the previous session. Use **Aa → Pause** to suspend observation.
 
 ## Writing styles and diagnostics

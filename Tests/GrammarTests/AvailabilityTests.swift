@@ -13,7 +13,6 @@ private struct FixtureTarget: EditorTarget {
     let fieldFrame: CGRect? = nil
     func matches(_ other: any EditorTarget) -> Bool { other is FixtureTarget }
     func anchor(relativeRange: NSRange?) -> CGRect? { nil }
-    let canApply = false
     func apply(_ replacement: String, excluding: Set<String>) -> ApplyResult { .writeFailed }
 }
 

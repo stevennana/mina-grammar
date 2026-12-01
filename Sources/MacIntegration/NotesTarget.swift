@@ -1,6 +1,7 @@
 import ApplicationServices
+import Application
 
-final class NotesTarget: AXSelectionWritableTarget {
+final class NotesTarget: AXTarget {
     static let bundleID = "com.apple.Notes"
 
     override class func accepts(_ element: AXUIElement) -> Bool {
@@ -8,5 +9,8 @@ final class NotesTarget: AXSelectionWritableTarget {
             attribute(element, kAXIdentifierAttribute) as? String == "Note Body Text View"
     }
 
-    override var canApply: Bool { !text.contains("\u{FFFC}") && super.canApply }
+    override func apply(_ replacement: String, excluding: Set<String>) -> ApplyResult {
+        guard !text.contains("\u{FFFC}") else { return .writeFailed }
+        return super.apply(replacement, excluding: excluding)
+    }
 }

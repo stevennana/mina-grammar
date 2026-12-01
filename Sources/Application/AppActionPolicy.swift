@@ -10,10 +10,9 @@ public struct AppActionPolicy {
     public private(set) var overrides: [String: AppActions]
     public private(set) var excluded: Set<String>
     private let compatibilityDefaults: [String: AppActions]
-    public let insertCapable: Set<String>
-    public init(overrides: [String: AppActions], insertCapable: Set<String>, compatibilityDefaults: [String: AppActions] = [:]) {
+    public var knownAppIDs: Set<String> { Set(compatibilityDefaults.keys) }
+    public init(overrides: [String: AppActions], compatibilityDefaults: [String: AppActions] = [:]) {
         self.overrides = overrides
-        self.insertCapable = insertCapable
         self.compatibilityDefaults = compatibilityDefaults
         let effective = compatibilityDefaults.merging(overrides) { _, user in user }
         excluded = Set(effective.filter { $0.value == .exclude }.keys)
@@ -25,11 +24,11 @@ public struct AppActionPolicy {
         if mode == .exclude { excluded.insert(id) } else { excluded.remove(id) }
     }
 
-    public func allowed(for id: String, writable: Bool) -> (copy: Bool, insert: Bool) {
+    public func allowed(for id: String) -> (copy: Bool, insert: Bool) {
         switch preference(for: id) {
         case .exclude: return (false, false)
         case .copy: return (true, false)
-        case .insert: return (true, insertCapable.contains(id) && writable)
+        case .insert: return (true, true)
         }
     }
 }

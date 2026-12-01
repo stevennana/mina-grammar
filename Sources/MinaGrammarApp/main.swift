@@ -241,7 +241,7 @@ import AIIntegration
             return
         }
         reset()
-        let actions = appPolicy.allowed(for: target.sourceAppID, writable: target.canApply)
+        let actions = appPolicy.allowed(for: target.sourceAppID)
         guard actions.copy || actions.insert else {
             unavailableSentence("The configured actions are unavailable for this field. Check Settings → Editor.")
             return
@@ -300,10 +300,10 @@ import AIIntegration
                 diagnostics.record(DiagnosticEvent(.suggest, code: .recovered, attempt: attempt, provider: providerKind, mode: mode, editor: category))
             }
             var apply: (() -> Bool)?
-            let actions = owner.map { appPolicy.allowed(for: $0.sourceAppID, writable: $0.canApply) } ?? (copy: true, insert: false)
+            let actions = owner.map { appPolicy.allowed(for: $0.sourceAppID) } ?? (copy: true, insert: false)
             if let owner, let output, output != source, actions.insert {
                 apply = { [weak self] in
-                    guard let self, valid(), self.appPolicy.allowed(for: owner.sourceAppID, writable: owner.canApply).insert, self.popup.beginApply(ticket) else { return false }
+                    guard let self, valid(), self.appPolicy.allowed(for: owner.sourceAppID).insert, self.popup.beginApply(ticket) else { return false }
                     let writeAttempt = DiagnosticAttempt()
                     EditorTestEvent.apply.emit()
                     let result = owner.apply(output, excluding: self.excluded)
