@@ -28,7 +28,9 @@ Settings → Editor lists running regular apps at launch and adds newly activate
 |---|---|
 | Exclude | Skip automatic reads, suggestions, copying, and insertion for this app. Select Copy or Insert in Settings to resume. |
 | Copy | Show suggestions for readable fields and offer Copy only. Tab stays with the editor. |
-| Insert (default) | Always includes Copy. Offer Apply and Tab when the active field and its adapter support verified replacement. Otherwise the result is copy-only. |
+| Insert | Always includes Copy. Offer Apply and Tab when the active field and its adapter support verified replacement. Otherwise the result is copy-only. |
+
+Chrome, Safari, and Visual Studio Code start in Copy mode because their tested input surfaces do not support verified replacement. TextEdit and untested apps start in Insert mode. Saved choices take precedence over these defaults.
 
 Use one of the three option buttons for each app, then **Save**. **Cancel** discards pending settings edits. To stop suggestions immediately, click **Exclusive App** in the lower-right corner of an inline card. It closes the card, cancels pending work, and saves Exclude for the originating app. The Editor list reflects the change without another Save. The copy-only card shows **C**; full actions have no marker.
 

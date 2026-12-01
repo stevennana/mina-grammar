@@ -2,6 +2,13 @@ import Application
 import AppKit
 
 public struct LocalAppPolicies {
+    // See docs/editor-support-register.md (SF-01, CH-01/02, VS-01).
+    // These are defaults for tested hosts, independent of per-field write capability.
+    private static let compatibilityDefaults: [String: AppActions] = [
+        SafariTarget.bundleID: .copy,
+        "com.google.Chrome": .copy,
+        "com.microsoft.VSCode": .copy
+    ]
     private let defaults: UserDefaults
     public init(defaults: UserDefaults = .standard) { self.defaults = defaults }
 
@@ -15,7 +22,8 @@ public struct LocalAppPolicies {
             for id in defaults.stringArray(forKey: "excluded") ?? [] { migrated[id] = .exclude }
             modes = migrated
         }
-        return AppActionPolicy(overrides: modes, insertCapable: AXEditor.insertCapableAppIDs)
+        return AppActionPolicy(overrides: modes, insertCapable: AXEditor.insertCapableAppIDs,
+                               compatibilityDefaults: Self.compatibilityDefaults)
     }
 
     public func save(_ policy: AppActionPolicy) {

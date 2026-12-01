@@ -19,6 +19,7 @@ Version 0.0.9 introduces the Mina Grammar brand and English interface. TextEdit 
 | 0.0.9 | Mina Grammar branding and English interface and documentation | Settings, stored keys, diagnostic modes, and built-in style migration remained compatible. |
 | 0.0.10 | Locally discovered app list with Exclude, Copy, and Insert preferences | Verified unknown-app copy defaults, disabled unverified insertion, legacy exclusions, saved TextEdit preferences, and capability-based card actions. |
 | 0.0.11 | Single Exclude, Copy, or Insert policy per app and one-click popup exclusion | Insert includes Copy and uses the verified write capability of the active editor. |
+| 0.0.12 | Evidence-based policy defaults | Chrome, Safari and VS Code default to Copy. Explicit user choices take precedence and writes remain capability-gated. |
 
 ## Milestones and gates
 

@@ -40,3 +40,26 @@ import Testing
     #expect(p.excluded.isEmpty)
     #expect(p.allowed(for: "verified", writable: true) == (true, true))
 }
+
+@Test func testedCopyOnlyAppsUseCompatibilityDefaultsUntilExplicitlyOverridden() throws {
+    let suite = UUID().uuidString
+    let defaults = try #require(UserDefaults(suiteName: suite))
+    defer { defaults.removePersistentDomain(forName: suite) }
+    let store = LocalAppPolicies(defaults: defaults)
+    var policy = store.load()
+    for id in ["com.google.Chrome", "com.apple.Safari", "com.microsoft.VSCode"] {
+        #expect(policy.preference(for: id) == .copy)
+        #expect(policy.allowed(for: id, writable: true) == (true, false))
+        #expect(!policy.excluded.contains(id))
+    }
+    #expect(policy.preference(for: "unregistered") == .insert)
+    #expect(policy.preference(for: "com.apple.TextEdit") == .insert)
+    policy.select(.insert, for: "com.google.Chrome")
+    policy.select(.exclude, for: "com.apple.Safari")
+    store.save(policy)
+    let reloaded = store.load()
+    #expect(reloaded.preference(for: "com.google.Chrome") == .insert)
+    #expect(reloaded.allowed(for: "com.google.Chrome", writable: true) == (true, false))
+    #expect(reloaded.excluded.contains("com.apple.Safari"))
+    #expect(reloaded.preference(for: "com.microsoft.VSCode") == .copy)
+}

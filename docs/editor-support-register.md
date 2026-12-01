@@ -55,3 +55,7 @@ Discovery is independent of captured editor content. The Editor tab lists seen r
 One selected mode per app. New entries default to Insert and fall back to Copy where replacement is unverified. Existing explicit copy-only and exclusion choices carry forward; old insert-only and combined choices become Insert with copy. The inline Exclusive App button persists Exclude immediately against the session owner and discards the pending suggestion.
 
 Installed UI check: excluding TextEdit from its card immediately changed the TextEdit row in an already-open settings window. The old card closed without writing. After restarting the app, the row still selected Exclude. Selecting Insert and saving restored both actions.
+
+## Compatibility defaults in 0.0.12
+
+SF-01, CH-01/02, and VS-01 now supply a Copy default in Settings. These hosts have useful copy paths, so none is excluded by default. TextEdit and unknown apps retain the Insert preference. User overrides take priority, while the adapter and current field must independently qualify for a write.

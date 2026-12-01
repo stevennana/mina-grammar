@@ -3,6 +3,7 @@ import SwiftUI
 
 struct EditorPolicyTable: View {
     @Binding var policy: AppActionPolicy
+    @Binding var addedAppIDs: Set<String>
     @ObservedObject var discovered: DiscoveredApps
     let chooseApp: () -> String?
     let appName: (String) -> String
@@ -30,13 +31,13 @@ struct EditorPolicyTable: View {
                 }
             }
             Button("Add app…") {
-                if let id = chooseApp() { policy.select(policy.preference(for: id), for: id); query = "" }
+                if let id = chooseApp() { addedAppIDs.insert(id); query = "" }
             }
         }
     }
 
     private var rows: [(id: String, name: String)] {
-        let ids = discovered.ids.union(policy.overrides.keys).union(policy.excluded).union(policy.insertCapable)
+        let ids = discovered.ids.union(addedAppIDs).union(policy.overrides.keys).union(policy.excluded).union(policy.insertCapable)
         return ids.map { (id: $0, name: appName($0)) }
             .filter { query.isEmpty || $0.name.localizedCaseInsensitiveContains(query) || $0.id.localizedCaseInsensitiveContains(query) }
             .sorted { $0.name == $1.name ? $0.id < $1.id : $0.name.localizedStandardCompare($1.name) == .orderedAscending }

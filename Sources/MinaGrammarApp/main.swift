@@ -504,7 +504,7 @@ import AIIntegration
         defaults.set(draft.mode.rawValue, forKey: "provider")
         appPolicy = draft.policy
         policyStore.save(appPolicy)
-        discovered.observe(Set(appPolicy.overrides.keys).union(excluded))
+        discovered.observe(draft.addedAppIDs.union(appPolicy.overrides.keys).union(excluded))
         editor.stop()
         reset()
         return nil

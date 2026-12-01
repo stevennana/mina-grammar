@@ -21,6 +21,7 @@ public struct ConnectionPreferences {
     public var openAIModel: String
     public var claudeModel: String
     public var styles = StylePreferences()
+    public var addedAppIDs: Set<String> = []
     public var policy: AppActionPolicy
     public init(mode: Mode, baseURL: String, openAIModel: String, claudeModel: String, policy: AppActionPolicy) {
         self.mode = mode; self.baseURL = baseURL; self.openAIModel = openAIModel
@@ -106,7 +107,7 @@ public struct SettingsView: View {
                         if trusted { Text("Allowed").foregroundStyle(.secondary) }
                         else { Button("Request permission") { trusted = permission(true) } }
                     }
-                    EditorPolicyTable(policy: $draft.policy, discovered: discovered, chooseApp: chooseApp, appName: appName)
+                    EditorPolicyTable(policy: $draft.policy, addedAppIDs: $draft.addedAppIDs, discovered: discovered, chooseApp: chooseApp, appName: appName)
                 }.formStyle(.grouped).tabItem { Label("Editor", systemImage: "text.cursor") }
                 DiagnosticsView(diagnostics: diagnostics, export: export).tabItem { Label("Diagnostics", systemImage: "stethoscope") }
             }

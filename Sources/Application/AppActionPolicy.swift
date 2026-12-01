@@ -9,13 +9,16 @@ public enum AppActions: String, Codable, CaseIterable {
 public struct AppActionPolicy {
     public private(set) var overrides: [String: AppActions]
     public private(set) var excluded: Set<String>
+    private let compatibilityDefaults: [String: AppActions]
     public let insertCapable: Set<String>
-    public init(overrides: [String: AppActions], insertCapable: Set<String>) {
+    public init(overrides: [String: AppActions], insertCapable: Set<String>, compatibilityDefaults: [String: AppActions] = [:]) {
         self.overrides = overrides
         self.insertCapable = insertCapable
-        excluded = Set(overrides.filter { $0.value == .exclude }.keys)
+        self.compatibilityDefaults = compatibilityDefaults
+        let effective = compatibilityDefaults.merging(overrides) { _, user in user }
+        excluded = Set(effective.filter { $0.value == .exclude }.keys)
     }
-    public func preference(for id: String) -> AppActions { overrides[id] ?? .insert }
+    public func preference(for id: String) -> AppActions { overrides[id] ?? compatibilityDefaults[id] ?? .insert }
 
     public mutating func select(_ mode: AppActions, for id: String) {
         overrides[id] = mode

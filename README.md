@@ -2,7 +2,7 @@
 
 Mina Grammar is a macOS menu bar app for translating Korean into English, correcting English grammar, and refining wording. Click the button beside a sentence to request a suggestion from your configured AI provider. The app sends the target text and the writing instruction when you ask for a suggestion.
 
-**Version 0.0.11** · Local, ad hoc signed DMG · Installation tested on Apple Silicon with macOS 15.6.1
+**Version 0.0.12** · Local, ad hoc signed DMG · Installation tested on Apple Silicon with macOS 15.6.1
 
 | Guide | What it covers |
 |---|---|
@@ -13,7 +13,7 @@ Mina Grammar is a macOS menu bar app for translating Korean into English, correc
 ## Try it
 
 1. Open **Aa → Settings → AI Connection**. Choose Claude or an OpenAI-compatible server. You can search the model catalog on servers such as OpenRouter.
-2. Open **Editor** to request macOS Accessibility permission for inline suggestions. Use the **App permissions** table to search discovered apps and select Exclude, Copy, or Insert. New apps default to Insert, which includes Copy and enables direct replacement on supported fields. **Exclusive App** on an inline card immediately excludes its source app. In **Style**, choose a default writing style and optional per-app overrides.
+2. Open **Editor** to request macOS Accessibility permission for inline suggestions. Use the **App permissions** table to search discovered apps and select Exclude, Copy, or Insert. Chrome, Safari, and Visual Studio Code default to Copy based on editor tests. TextEdit and untested apps default to Insert, with direct writes enabled only on supported fields. **Exclusive App** on an inline card immediately excludes its source app. In **Style**, choose a default writing style and optional per-app overrides.
 3. Click the sentence button. In TextEdit, **Apply ⇥** lets you press Tab to replace the current sentence or selection. Press ⌘Z to restore the original. A small **C** in the upper-right corner identifies copy-only results.
 
 ## Editor support
@@ -36,7 +36,7 @@ cd mina-grammar
 ./scripts/package-dmg.sh --local
 ```
 
-Open `.build/releases/MinaGrammar-0.0.11.dmg` and drag the app to Applications. To choose your own display name and file name, for example:
+Open `.build/releases/MinaGrammar-0.0.12.dmg` and drag the app to Applications. To choose your own display name and file name, for example:
 
 ```sh
 APP_NAME="Steven's Grammar" ./scripts/package-dmg.sh --local
