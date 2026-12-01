@@ -236,7 +236,7 @@ import AIIntegration
             case "examples": provider = exampleProvider
             case "openai":
                 guard let url = defaults.string(forKey: "openAIBaseURL"), let model = defaults.string(forKey: "openAIModel"),
-                      let key = Secret.read(service: try openAIService(url)) else { throw SuggestionFailure.configuration }
+                      let key = try openAIKey(url) else { throw SuggestionFailure.configuration }
                 provider = try OpenAICompatible(baseURL: url, model: model, key: key)
             case "keychain":
                 guard let model = defaults.string(forKey: "model"), let key = Secret.read() else {
@@ -297,8 +297,8 @@ import AIIntegration
         }
         let initial = ConnectionPreferences(
             mode: .init(rawValue: defaults.string(forKey: "provider") ?? "") ?? .automatic,
-            baseURL: defaults.string(forKey: "openAIBaseURL") ?? "https://api.openai.com/v1",
-            openAIModel: defaults.string(forKey: "openAIModel") ?? "",
+            baseURL: defaults.string(forKey: "openAIBaseURL") ?? ProcessInfo.processInfo.environment["LLM_BASE"] ?? "https://api.openai.com/v1",
+            openAIModel: defaults.string(forKey: "openAIModel") ?? ProcessInfo.processInfo.environment["MODEL"] ?? "",
             claudeModel: defaults.string(forKey: "model") ?? "", excluded: excluded)
         let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 520, height: 380),
                               styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
@@ -307,6 +307,9 @@ import AIIntegration
         window.isReleasedWhenClosed = false
         window.contentView = NSHostingView(rootView: SettingsView(initial: initial, permission: { request in
             request ? AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary) : AXIsProcessTrusted()
+        }, models: { url, entered in
+            guard let key = entered.isEmpty ? try self.openAIKey(url) : entered else { throw SuggestionFailure.configuration }
+            return try await OpenAICompatible.models(baseURL: url, key: key)
         }, save: saveSettings, close: { [weak window] in window?.close() }))
         window.center()
         settingsWindow = window
@@ -316,6 +319,10 @@ import AIIntegration
 
     func windowWillClose(_ notification: Notification) {
         if notification.object as? NSWindow === settingsWindow { settingsWindow = nil }
+    }
+
+    private func openAIKey(_ url: String) throws -> String? {
+        Secret.read(service: try openAIService(url)) ?? OpenAICompatible.environmentKey(for: url)
     }
 
     private func openAIService(_ url: String) throws -> String {
@@ -333,7 +340,7 @@ import AIIntegration
             do { service = openAI ? try openAIService(url) : "LightGrammar.Claude" }
             catch { return "HTTPS Base URL을 입력하세요. 로컬 서버는 HTTP도 사용할 수 있습니다." }
             if key.isEmpty {
-                guard Secret.read(service: service) != nil else { return "이 연결에 사용할 API 키를 입력하세요." }
+                guard Secret.read(service: service) != nil || (openAI && OpenAICompatible.environmentKey(for: url) != nil) else { return "이 연결에 사용할 API 키를 입력하세요." }
             } else {
                 guard key.rangeOfCharacter(from: .newlines) == nil, Secret.save(key, service: service) else {
                     return "키를 저장할 수 없습니다. 입력값과 키체인 접근을 확인하세요."

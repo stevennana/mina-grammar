@@ -110,3 +110,24 @@ func chatCompletionContract(_ scenario: String) async throws {
         #expect(scenario != "compatible")
     }
 }
+
+@Test func environmentTokenIsBoundToBase() {
+    let env = ["LLM_BASE": "https://fixture.invalid/api/v1", "TOKEN": "fixture"]
+    #expect(OpenAICompatible.environmentKey(for: "https://fixture.invalid/api/v1/", environment: env) == "fixture")
+    #expect(OpenAICompatible.environmentKey(for: "https://other.invalid/api/v1", environment: env) == nil)
+    #expect(OpenAICompatible.environmentKey(for: "https://fixture.invalid/other", environment: env) == nil)
+}
+
+@Test(.enabled(if: ProcessInfo.processInfo.environment["LIGHT_GRAMMAR_OPENROUTER_TEST"] == "1"))
+func liveOpenRouterModelsAndCorrection() async throws {
+    let env = ProcessInfo.processInfo.environment
+    let base = try #require(env["LLM_BASE"])
+    let model = try #require(env["MODEL"])
+    guard base.trimmingCharacters(in: CharacterSet(charactersIn: "/")) == "https://openrouter.ai/api/v1",
+          let key = OpenAICompatible.environmentKey(for: base, environment: env) else { throw SuggestionFailure.configuration }
+    let ids = try await OpenAICompatible.models(baseURL: base, key: key)
+    #expect(ids.contains(model))
+    print("OpenRouter catalog count:", ids.count, "configured model listed:", ids.contains(model))
+    let result = try await OpenAICompatible(baseURL: base, model: model, key: key).suggest("She have sent the report.", mode: .correct)
+    #expect(result.trimmingCharacters(in: .whitespacesAndNewlines) == "She has sent the report.")
+}

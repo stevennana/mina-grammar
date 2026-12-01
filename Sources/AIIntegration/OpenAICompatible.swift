@@ -18,6 +18,27 @@ public struct OpenAICompatible: SuggestionProvider {
         return base.appendingPathComponent("chat/completions")
     }
 
+    public static func environmentKey(for baseURL: String, environment: [String: String] = ProcessInfo.processInfo.environment) -> String? {
+        guard let configured = environment["LLM_BASE"], let token = environment["TOKEN"], !token.isEmpty,
+              let expected = try? endpoint(for: configured), let actual = try? endpoint(for: baseURL),
+              expected == actual else { return nil }
+        return token
+    }
+
+    public static func models(baseURL: String, key: String) async throws -> [String] {
+        guard !key.isEmpty, key.rangeOfCharacter(from: .newlines) == nil else { throw SuggestionFailure.configuration }
+        let url = try endpoint(for: baseURL).deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("models")
+        var request = URLRequest(url: url, timeoutInterval: 20)
+        request.setValue("Bearer " + key, forHTTPHeaderField: "Authorization")
+        struct Catalog: Decodable {
+            struct Model: Decodable { let id: String }
+            let data: [Model]
+        }
+        let data = try await send(request, configuration: .ephemeral)
+        guard let catalog = try? JSONDecoder().decode(Catalog.self, from: data) else { throw SuggestionFailure.invalidReply }
+        return Set(catalog.data.map(\.id).filter { !$0.isEmpty }).sorted()
+    }
+
     public init(baseURL: String, model: String, key: String) throws {
         endpoint = try Self.endpoint(for: baseURL)
         guard !model.isEmpty, !key.isEmpty, key.rangeOfCharacter(from: .newlines) == nil else {

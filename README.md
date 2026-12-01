@@ -2,9 +2,9 @@
 
 macOS 편집기에서 문장 옆 버튼을 눌러 한국어를 영어로 번역하거나 영어를 교정·다듬는 메뉴 막대 앱입니다. AI 공급자는 교체할 수 있으며 Anthropic Messages와 OpenAI 호환 Chat Completions를 지원합니다.
 
-## 0.0.2 로컬 테스트용 DMG
+## 0.0.3 로컬 테스트용 DMG
 
-`./scripts/package-dmg.sh --local`을 실행하면 `.build/releases/LightGrammar-0.0.2.dmg`와 SHA-256 파일이 생성됩니다. DMG에서 LightGrammar를 Applications로 복사한 뒤 이미지를 추출하고 앱을 실행합니다. 이 버전은 Apple Silicon에서 검증한 로컬 서명 빌드이며 Apple 공증은 후속 릴리스에서 진행합니다.
+`./scripts/package-dmg.sh --local`을 실행하면 `.build/releases/LightGrammar-0.0.3.dmg`와 SHA-256 파일이 생성됩니다. DMG에서 LightGrammar를 Applications로 복사한 뒤 이미지를 추출하고 앱을 실행합니다. 이 버전은 Apple Silicon에서 검증한 로컬 서명 빌드이며 Apple 공증은 후속 릴리스에서 진행합니다.
 
 ## 개발 빌드 실행
 
@@ -17,7 +17,8 @@ Swift 6 도구와 macOS 13 이상을 대상으로 합니다. 이 개발 빌드�
 
 터미널에서 실행하면 셸에 export한 `ANTHROPIC_API_KEY`와 `ANTHROPIC_BASE_URL`을 상속합니다. 기본 URL은 `https://api.anthropic.com`이며 기본 모델은 `claude-haiku-4-5-20251001`입니다. 다른 모델은 `ANTHROPIC_MODEL`로 지정합니다. URL은 HTTPS 기본 주소이며 앱이 `v1/messages`를 덧붙입니다. Finder에서 실행할 때는 **Aa → 설정… → AI 연결**에서 공급자를 선택합니다.
 
-- **OpenAI 호환 API**는 Base URL(예: `https://api.openai.com/v1`), 모델 ID, API 키를 입력합니다. 앱은 Chat Completions 요청에 Bearer 인증을 사용합니다. 로컬 서버에는 루프백 HTTP 주소도 사용할 수 있습니다.
+- **OpenAI 호환 API**는 Base URL(예: `https://api.openai.com/v1`), 모델 ID, API 키를 입력합니다. 앱은 Chat Completions 요청에 Bearer 인증을 사용합니다. 설정의 **모델 목록…**에서 서버가 제공하는 ID를 검색하거나 직접 입력할 수 있습니다. 로컬 서버에는 루프백 HTTP 주소도 사용할 수 있습니다.
+- 터미널에서 실행한 앱은 OpenAI 호환 연결의 초기값으로 `LLM_BASE`와 `MODEL`을 사용합니다. 입력한 키와 저장된 키가 없으면 같은 엔드포인트의 `TOKEN`을 사용합니다. Finder에서 실행하려면 설정의 API 키 입력란에 키를 저장하세요.
 - **Claude API**는 모델 ID와 API 키를 사용합니다. **Claude 환경 변수**, **로컬 예제**도 같은 창에서 선택할 수 있습니다.
 - API 키는 macOS 키체인에 보관합니다. 같은 연결을 편집할 때는 키 입력란을 비워 기존 키를 유지할 수 있습니다. OpenAI 호환 서버 주소를 변경하면 해당 주소에 맞는 키를 사용합니다.
 

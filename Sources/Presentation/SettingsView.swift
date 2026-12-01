@@ -1,3 +1,4 @@
+import Application
 import AppKit
 import SwiftUI
 
@@ -30,13 +31,20 @@ public struct SettingsView: View {
     @State private var apiKey = ""
     @State private var error: String?
     @State private var trusted: Bool
+    @State private var catalog: [String] = []
+    @State private var lookup: UUID?
+    @State private var pickingModel = false
+    @State private var search = ""
+    private let models: (String, String) async throws -> [String]
     private let permission: (Bool) -> Bool
     private let save: (ConnectionPreferences, String) -> String?
     private let close: () -> Void
     public init(initial: ConnectionPreferences, permission: @escaping (Bool) -> Bool,
+                models: @escaping (String, String) async throws -> [String],
                 save: @escaping (ConnectionPreferences, String) -> String?, close: @escaping () -> Void) {
         _draft = State(initialValue: initial)
         _trusted = State(initialValue: permission(false))
+        self.models = models
         self.permission = permission; self.save = save; self.close = close
     }
     public var body: some View {
@@ -49,12 +57,31 @@ public struct SettingsView: View {
                     .onChange(of: draft.mode) { _ in apiKey = ""; error = nil }
                     if draft.mode == .openai {
                         TextField("Base URL", text: $draft.baseURL, prompt: Text("https://api.openai.com/v1"))
-                        TextField("모델 ID", text: $draft.openAIModel)
+                        HStack {
+                            TextField("모델 ID", text: $draft.openAIModel)
+                            Button(lookup == nil ? "모델 목록…" : "조회 중…") {
+                                if catalog.isEmpty { lookup = UUID() } else { pickingModel = true }
+                            }.disabled(lookup != nil)
+                            .popover(isPresented: $pickingModel) {
+                                VStack {
+                                    TextField("모델 검색", text: $search)
+                                    List(catalog.filter { search.isEmpty || $0.localizedCaseInsensitiveContains(search) }, id: \.self) { id in
+                                        Button(id) { draft.openAIModel = id; pickingModel = false }
+                                            .buttonStyle(.plain)
+                                    }
+                                    HStack {
+                                        Text("모델 \(catalog.count)개").foregroundStyle(.secondary)
+                                        Spacer()
+                                        Button("새로고침") { pickingModel = false; lookup = UUID() }
+                                    }
+                                }.padding().frame(width: 360, height: 320)
+                            }
+                        }
                     } else if draft.mode == .keychain {
                         TextField("모델 ID", text: $draft.claudeModel)
                     }
                     if draft.mode == .openai || draft.mode == .keychain {
-                        SecureField("API 키", text: $apiKey, prompt: Text("저장된 키를 유지하려면 비워 두세요"))
+                        SecureField("API 키", text: $apiKey, prompt: Text(draft.mode == .openai ? "저장된 키 또는 같은 서버의 TOKEN 사용" : "저장된 키를 유지하려면 비워 두세요"))
                     } else if draft.mode != .examples {
                         Text("터미널에서 실행하면 ANTHROPIC_API_KEY와 ANTHROPIC_BASE_URL을 읽습니다.").foregroundStyle(.secondary)
                     }
@@ -91,7 +118,33 @@ public struct SettingsView: View {
                 }.keyboardShortcut(.defaultAction)
             }.padding([.horizontal, .bottom])
         }
+        .task(id: lookup) {
+            guard let ticket = lookup else { return }
+            do {
+                let ids = try await models(draft.baseURL.trimmingCharacters(in: .whitespacesAndNewlines),
+                                           apiKey.trimmingCharacters(in: .whitespacesAndNewlines))
+                guard !Task.isCancelled, lookup == ticket else { return }
+                catalog = ids
+                error = ids.isEmpty ? "서버가 반환한 모델이 없습니다. 모델 ID를 직접 입력하세요." : nil
+                search = ""
+                pickingModel = !ids.isEmpty
+            } catch let failure {
+                guard !Task.isCancelled, lookup == ticket else { return }
+                error = (failure as? SuggestionFailure)?.message ?? "모델 목록을 불러올 수 없습니다."
+            }
+            lookup = nil
+        }
+        .onChange(of: draft.baseURL) { _ in clearCatalog() }
+        .onChange(of: apiKey) { _ in clearCatalog() }
+        .onChange(of: draft.mode) { _ in clearCatalog() }
         .frame(minWidth: 490, minHeight: 340)
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in trusted = permission(false) }
+    }
+
+    private func clearCatalog() {
+        lookup = nil
+        catalog = []
+        pickingModel = false
+        error = nil
     }
 }
