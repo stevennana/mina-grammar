@@ -4,6 +4,8 @@
 
 ## 현재 기준과 다음 개발 대상
 
+Chrome·Safari·VS Code의 후보별 실측 결과와 확장 순서는 [편집기 E2E 가능성 검토](editor-e2e-feasibility.md)에 기록했다. 현재 직접 적용 지원 범위는 TextEdit 일반 텍스트다.
+
 2026-12-01 기준 · 버전 0.0.6 · 최종 UI 변경 `1f52595`. 아래 판정은 누적 검증 기록에 근거한다. 기준 환경은 macOS 15.6.1, Apple Silicon, TextEdit 일반 텍스트다.
 
 | 버전 | 구현한 기능 | 확인한 결과 |
