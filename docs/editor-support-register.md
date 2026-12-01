@@ -65,3 +65,9 @@ Installed UI check: excluding TextEdit from its card immediately changed the Tex
 ## Compatibility defaults in 0.0.12
 
 SF-01, CH-01/02, and VS-01 now supply a Copy default in Settings. These hosts have useful copy paths, so none is excluded by default. TextEdit and unknown apps retain the Insert preference. User overrides take priority, while the adapter and current field must independently qualify for a write.
+
+## Pre-merge checks on macOS 15.6.1
+
+- Blocking: an unregistered editor queued Paste and read the general pasteboard 1.2 seconds later. Copying a synthetic string before that read inserted the newly copied string into the original field. Moving to a second field caused the queued command to write there. Each test observed exactly one paste dispatch. The editor owns delivery after dispatch. Extending the verification timeout cannot bind the payload or the recipient. Reproduce with the opt-in `--late-copy` and `--late-focus` installed-app cases.
+- Safari 18.6: tab A rejected a paste while tab B contained identical source text. The feature build gates incident UI on the editor field and original location. In the `--tab-insert` case, B retained its text and displayed neither A's card nor its alert.
+- Live OpenRouter: the Korean question asking for a name translated to “What is your name?” and the built-in Customer support style refined the invoice request to “Could you please send me the invoice?”.

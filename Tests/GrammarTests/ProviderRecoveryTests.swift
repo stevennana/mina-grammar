@@ -146,6 +146,12 @@ func liveOpenRouterModelsAndCorrection() async throws {
     let provider = try OpenAICompatible(baseURL: base, model: model, key: key)
     let question = try await provider.suggest("what is your name?", mode: .refine)
     #expect(question == "What is your name?")
+    let translated = try await provider.suggest("\u{C774}\u{B984}\u{C774} \u{BB50}\u{C608}\u{C694}?", mode: .translate)
+    let support = try #require(StylePreferences().profiles.first { $0.id == "support" })
+    let refined = try await provider.suggest(SuggestionRequest(text: "can you send me the invoice?", mode: .refine, style: support))
+    print("Synthetic translation:", translated, "Synthetic support request:", refined)
+    #expect(translated.hasSuffix("?") && translated.localizedCaseInsensitiveContains("your name"))
+    #expect(refined.hasSuffix("?") && refined.localizedCaseInsensitiveContains("invoice") && refined.localizedCaseInsensitiveContains("you"))
     let result = try await provider.suggest("She have sent the report.", mode: .correct)
     #expect(result.trimmingCharacters(in: .whitespacesAndNewlines) == "She has sent the report.")
 }

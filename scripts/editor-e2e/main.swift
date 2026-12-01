@@ -186,7 +186,7 @@ func textEditCase(_ app: InstalledApp, directory: URL, actions: String = "both")
 func run() throws {
     let option = CommandLine.arguments.count == 4 ? CommandLine.arguments[3] : ""
     let live = option == "--live"
-    guard CommandLine.arguments.count == 3 || (CommandLine.arguments.count == 4 && ["--live", "--notes", "--messages", "--unregistered", "--ignore-write", "--paste", "--chrome", "--vscode", "--chrome-default", "--vscode-default"].contains(option)) else {
+    guard CommandLine.arguments.count == 3 || (CommandLine.arguments.count == 4 && ["--tab-insert", "--live", "--late-copy", "--late-focus", "--notes", "--messages", "--unregistered", "--ignore-write", "--paste", "--chrome", "--vscode", "--chrome-default", "--vscode-default"].contains(option)) else {
         throw TestFailure("Expected a bundle, a fixture template and at most one documented editor test option")
     }
     guard AXIsProcessTrusted() else { throw TestFailure("Driver requires Accessibility permission") }
@@ -199,13 +199,17 @@ func run() throws {
     let dir = FileManager.default.temporaryDirectory.appendingPathComponent("mg-" + UUID().uuidString.prefix(12))
     try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
     defer { try? FileManager.default.removeItem(at: dir) }
-    if ["--notes", "--messages", "--unregistered", "--ignore-write", "--paste"].contains(option) {
+    if ["--late-copy", "--late-focus", "--notes", "--messages", "--unregistered", "--ignore-write", "--paste"].contains(option) {
         try preparedEditor(bundle: bundle, directory: dir, option: option)
         return
     }
     if option.hasPrefix("--chrome") || option.hasPrefix("--vscode") {
         try isolatedEditor(bundle: bundle, directory: dir, html: html, chrome: option.hasPrefix("--chrome"),
                            forceAccessibility: !option.hasSuffix("-default"))
+        return
+    }
+    if option == "--tab-insert" {
+        try switchedTab(bundle: bundle, directory: dir, html: html)
         return
     }
     if live {

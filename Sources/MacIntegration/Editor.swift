@@ -114,6 +114,14 @@ class AXTarget: EditorTarget {
         selection.location == other.selection.location && selection.length == other.selection.length
     }
 
+    func ownsApplyFeedback(at current: any EditorTarget) -> Bool {
+        if matches(current) { return true }
+        guard let target = current as? AXTarget, sameOrigin(as: target) else { return false }
+        // Selecting the sentence is part of applying from a caret.
+        return target.document.utf16.elementsEqual(document.utf16) &&
+            target.selection.location == range.location && target.selection.length == range.length
+    }
+
     public var fieldFrame: CGRect? {
         guard let elementFrame = frame(of: element) else { return nil }
         var visible = elementFrame

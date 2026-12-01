@@ -3,7 +3,7 @@ import ApplicationServices
 
 /// Explicit opt-in. The driver never creates a recipient, sends a message, or deletes a note.
 func preparedEditor(bundle: URL, directory: URL, option: String) throws {
-    let generic = ["--unregistered", "--ignore-write", "--paste"].contains(option)
+    let generic = ["--late-copy", "--late-focus", "--unregistered", "--ignore-write", "--paste"].contains(option)
     let notes = option == "--notes"
     let id = generic ? "org.example.MinaGrammarFixture" : notes ? "com.apple.Notes" : "com.apple.MobileSMS"
     let fieldID = generic ? "fixture-body" : notes ? "Note Body Text View" : "messageBodyField"
@@ -31,6 +31,10 @@ func preparedEditor(bundle: URL, directory: URL, option: String) throws {
     try expect(AXUIElementSetAttributeValue(field,kAXSelectedTextRangeAttribute as CFString,AXValueCreate(.cfRange,&selection)!) == .success, "Cannot select fixture sentence")
     try app.press("Correct", from: window)
     _ = try until("Missing generated suggestion") { app.control("Copy") }
+    if option.hasPrefix("--late-") {
+        try latePaste(app, window: window, field: field, source: source, changeCopy: option == "--late-copy")
+        return
+    }
     if option != "--ignore-write" {
         try expect(app.control("Insert") != nil && app.availableActionsMarker == nil, "Expected both actions and no marker")
         let usingPaste = option == "--paste" || option == "--messages"
@@ -71,4 +75,51 @@ private func clipboardContents() throws -> [[String: Data]] {
         }
         return contents
     }
+}
+
+private func latePaste(_ app: InstalledApp, window: FixtureWindow, field: AXUIElement,
+                       source: String, changeCopy: Bool) throws {
+    guard let hostWindow = element(attr(window.root, kAXFocusedWindowAttribute)),
+          let second = find(hostWindow, { attr($0,kAXIdentifierAttribute) as? String == "second-body" }) else {
+        throw TestFailure("Missing disposable second field")
+    }
+    let board = NSPasteboard.general
+    let generation = board.changeCount
+    let previous = try clipboardContents()
+    try expect(board.changeCount == generation, "Clipboard changed during fixture preparation")
+    let items = previous.map { contents in
+        let item = NSPasteboardItem()
+        for (name, bytes) in contents { item.setData(bytes, forType: NSPasteboard.PasteboardType(name)) }
+        return item
+    }
+    let marker = NSPasteboard.PasteboardType("org.example.MinaGrammarFixture.owner")
+    let token = UUID().uuidString
+    func write(_ value: String) throws {
+        let item = NSPasteboardItem()
+        item.setString(value, forType: .string)
+        item.setString(token, forType: marker)
+        board.clearContents()
+        try expect(board.writeObjects([item]), "Cannot set fixture clipboard")
+    }
+    try write("Prior fixture copy")
+    defer {
+        if board.string(forType: marker) == token {
+            board.clearContents()
+            if !items.isEmpty { board.writeObjects(items) }
+        }
+    }
+    try app.press("Insert", from: window)
+    _ = try until("Paste was not queued") { attr(hostWindow,kAXTitleAttribute) as? String == "Delayed paste queued" ? true : nil }
+    if changeCopy { try write("New fixture copy") }
+    else {
+        try expect(AXUIElementSetAttributeValue(second,kAXFocusedAttribute as CFString,kCFBooleanTrue) == .success,
+                   "Cannot focus disposable second field")
+    }
+    _ = try until("Delayed paste did not finish") { attr(hostWindow,kAXTitleAttribute) as? String == "Delayed paste finished" ? true : nil }
+    try expect(try app.count("pasteWrite") == 1 && app.count("directWrite") == 0, "Unexpected retry")
+    let text = attr(field,kAXValueAttribute) as? String ?? ""
+    try expect(!text.contains("New fixture copy") && !text.contains("Prior fixture copy"), "Unrelated clipboard contents reached the original field")
+    try expect(attr(second,kAXValueAttribute) as? String == "Second fixture field", "Delayed command wrote into the other field")
+    try expect(text == source || text.contains("She has sent the report."), "Unexpected target text")
+    record("Late paste preserved clipboard and target ownership")
 }

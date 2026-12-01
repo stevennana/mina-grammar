@@ -20,7 +20,7 @@ public struct EditorPlacement {
 
 /// Fixed event names only; the installed test harness counts these on its private stderr.
 public enum EditorTestEvent: String {
-    case readBody, request, apply, directWrite, pasteWrite, character, fieldEdge, manual, secureSkipped, excludedSkipped
+    case staleFeedbackSkipped, readBody, request, apply, directWrite, pasteWrite, character, fieldEdge, manual, secureSkipped, excludedSkipped
     private static let enabled = CommandLine.arguments.contains("--editor-e2e")
     public func emit() {
         if Self.enabled { FileHandle.standardError.write(Data("MG_EDITOR \(rawValue)\n".utf8)) }

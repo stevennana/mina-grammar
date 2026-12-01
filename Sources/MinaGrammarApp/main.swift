@@ -527,7 +527,10 @@ import AIIntegration
         }
         let event = DiagnosticEvent(.apply, code: code, attempt: attempt, mode: mode, editor: editorCategory)
         diagnostics.record(event)
-        guard NSWorkspace.shared.frontmostApplication?.bundleIdentifier == owner.sourceAppID else { return }
+        guard let current = editor.capture(excluding: excluded), owner.ownsApplyFeedback(at: current) else {
+            EditorTestEvent.staleFeedbackSkipped.emit()
+            return
+        }
         let alert = NSAlert()
         alert.messageText = message
         alert.informativeText = event.summary

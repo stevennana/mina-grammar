@@ -10,8 +10,13 @@ public protocol EditorTarget {
     var selected: Bool { get }
     var fieldFrame: CGRect? { get }
     func matches(_ other: any EditorTarget) -> Bool
+    func ownsApplyFeedback(at current: any EditorTarget) -> Bool
     func anchor(relativeRange: NSRange?) -> CGRect?
     @MainActor func apply(_ replacement: String, excluding: Set<String>) async -> ApplyResult
+}
+
+public extension EditorTarget {
+    func ownsApplyFeedback(at current: any EditorTarget) -> Bool { matches(current) }
 }
 
 public protocol EditorAccess: AnyObject {

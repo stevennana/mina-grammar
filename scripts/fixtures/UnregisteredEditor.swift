@@ -5,7 +5,7 @@ final class IgnoringEditor: NSTextView {
     override func setAccessibilitySelectedText(_ selectedText: String?) {}
 }
 
-final class PasteEditor: NSTextView {
+class PasteEditor: NSTextView {
     override func accessibilityIsAttributeSettable(_ attribute: NSAccessibility.Attribute) -> Bool {
         if attribute == .selectedText { return false }
         return super.accessibilityIsAttributeSettable(attribute)
@@ -17,6 +17,21 @@ final class PasteEditor: NSTextView {
     }
 }
 
+final class DelayedEditor: PasteEditor {
+    let other = NSTextView()
+    override func paste(_ sender: Any?) {
+        window?.title = "Delayed paste queued"
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
+            // Read only synthetic test strings; never insert unrelated clipboard data.
+            guard let value = NSPasteboard.general.string(forType: .string),
+                  ["Prior fixture copy", "New fixture copy", "She has sent the report."].contains(value),
+                  let target = self.window?.firstResponder as? NSTextView else { return }
+            target.insertText(value, replacementRange: target.selectedRange())
+            self.window?.title = "Delayed paste finished"
+        }
+    }
+}
+
 let app = NSApplication.shared
 app.setActivationPolicy(.regular)
 let window = NSWindow(contentRect: NSRect(x: 150, y: 220, width: 520, height: 180),
@@ -25,6 +40,7 @@ let frame = window.contentView!.bounds
 let editor: NSTextView
 switch CommandLine.arguments.last {
 case "--ignore-write": editor = IgnoringEditor(frame: frame)
+case "--late-copy", "--late-focus": editor = DelayedEditor(frame: frame)
 case "--paste": editor = PasteEditor(frame: frame)
 default: editor = NSTextView(frame: frame)
 }
@@ -39,7 +55,14 @@ edit.submenu?.addItem(withTitle: "Undo", action: Selector(("undo:")), keyEquival
 edit.submenu?.addItem(withTitle: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
 app.mainMenu = menu
 window.title = "Mina Grammar disposable editor"
-window.contentView = editor
+if let delayed = editor as? DelayedEditor, let content = window.contentView {
+    editor.frame = NSRect(x: 0, y: 80, width: 510, height: 90)
+    delayed.other.frame = NSRect(x: 0, y: 0, width: 510, height: 72)
+    delayed.other.string = "Second fixture field"
+    delayed.other.setAccessibilityIdentifier("second-body")
+    content.addSubview(editor)
+    content.addSubview(delayed.other)
+} else { window.contentView = editor }
 window.makeKeyAndOrderFront(nil)
 window.makeFirstResponder(editor)
 app.activate(ignoringOtherApps: true)
