@@ -77,6 +77,8 @@ swift scripts/benchmark-popup.swift /Applications/LightGrammar.app 100 --polling
 
 ## 프로젝트 문서
 
+- [편집기별 개발 목표·한계·지원 판정 이력](docs/editor-support-register.md)
+
 - [Safari·Chrome·VS Code 개발 및 E2E 확장 계획](docs/editor-expansion-plan.md)
 
 - [오류 안내와 진단 로그 내보내기 설계](docs/error-reporting.md)
