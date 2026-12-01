@@ -30,7 +30,7 @@ Settings → Editor lists running regular apps at launch and adds newly activate
 | Copy | Show suggestions for readable fields and offer Copy only. Tab stays with the editor. |
 | Insert | Always includes Copy. Show Insert and Copy with no C marker. Insert attempts one replacement at the original target. Some editors ignore it. |
 
-Messages, Chrome, Safari, and Visual Studio Code start in Copy mode because their tested input surfaces do not support verified replacement. TextEdit, Notes, and untested apps start in Insert mode. Saved choices take precedence over these defaults.
+Chrome, Safari, and Visual Studio Code start in Copy mode. Messages, TextEdit, Notes, and untested apps start in Insert mode. Where the editor exposes a suitable selection, Mina Grammar chooses direct replacement or the editor’s Paste command. Paste temporarily uses the clipboard and restores its contents unless you copy something else. Saved choices take precedence over these defaults.
 
 Use one of the three option buttons for each app, then **Save**. **Cancel** discards pending settings edits. To stop suggestions immediately, click **Exclusive App** in the lower-right corner of an inline card. It closes the card, cancels pending work, and saves Exclude for the originating app. The Editor list reflects the change without another Save. The copy-only card shows **C**; full actions have no marker.
 
@@ -38,7 +38,7 @@ Use one of the three option buttons for each app, then **Save**. **Cancel** disc
 
 - Pause after typing Korean to see **Translate**. An English error candidate offers **Correct**. Select grammatical English to **Refine** it.
 - Switch modes in the open card. Refine shows the source and proposal, with removed and added words marked. **No changes needed.** means that the provider returned the source unchanged.
-- In plain-text TextEdit documents and plain text in the Notes body, click **Insert** or press **Tab** to replace only the target sentence or selection. **⌘Z** undoes that edit. In Messages drafts and verified Safari fields, click **Copy** and paste the result yourself.
+- In plain-text TextEdit documents and plain text in the Notes body, click **Insert** or press **Tab** to replace only the target sentence or selection. **⌘Z** undoes that edit. In a Messages draft, **Insert** uses the editor’s Paste command. In Safari’s default Copy mode, click **Copy** and paste the result yourself.
 - Press **Esc** to dismiss it. Moving the caret or switching apps ends the previous session. Use **Aa → Pause** to suspend observation.
 
 ## Writing styles and diagnostics

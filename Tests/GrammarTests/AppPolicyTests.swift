@@ -46,11 +46,12 @@ import Testing
     defer { defaults.removePersistentDomain(forName: suite) }
     let store = LocalAppPolicies(defaults: defaults)
     var policy = store.load()
-    for id in ["com.google.Chrome", "com.apple.Safari", "com.microsoft.VSCode", "com.apple.MobileSMS"] {
+    for id in ["com.google.Chrome", "com.apple.Safari", "com.microsoft.VSCode"] {
         #expect(policy.preference(for: id) == .copy)
         #expect(policy.allowed(for: id) == (true, false))
         #expect(!policy.excluded.contains(id))
     }
+    #expect(policy.preference(for: "com.apple.MobileSMS") == .insert)
     #expect(policy.allowed(for: "com.apple.Notes") == (true, true))
     #expect(policy.preference(for: "unregistered") == .insert)
     #expect(policy.preference(for: "com.apple.TextEdit") == .insert)

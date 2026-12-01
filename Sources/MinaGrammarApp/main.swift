@@ -163,7 +163,7 @@ import AIIntegration
     }
 
     func tick() {
-        guard !modal, !paused, suspended.isEmpty else { return }
+        guard !modal, !paused, suspended.isEmpty, popup.phase != .applying else { return }
         if popup.cardVisible && tracked == nil { return }
         let pollStart = popup.cardVisible ? PopupTiming.start() : nil
         guard let now = editor.snapshot(excluding: excluded, requireFresh: popup.cardVisible && editor.needsPolling) else {
@@ -306,10 +306,15 @@ import AIIntegration
                     guard let self, valid(), self.appPolicy.allowed(for: owner.sourceAppID).insert, self.popup.beginApply(ticket) else { return false }
                     let writeAttempt = DiagnosticAttempt()
                     EditorTestEvent.apply.emit()
-                    let result = owner.apply(output, excluding: self.excluded)
-                    self.editor.stop()
-                    self.dismissCard(at: self.editor.capture(excluding: self.excluded))
-                    DispatchQueue.main.async {
+                    self.overlay.hide()
+                    self.editorTab.disarm()
+                    Task { @MainActor in
+                        guard self.popup.ownsApply(ticket), self.appPolicy.allowed(for: owner.sourceAppID).insert else { return }
+                        let result = await owner.apply(output, excluding: self.excluded)
+                        if self.popup.ownsApply(ticket) {
+                            self.editor.stop()
+                            self.dismissCard(at: self.editor.capture(excluding: self.excluded))
+                        }
                         self.reportApply(result, attempt: writeAttempt, owner: owner, mode: mode, editorCategory: category)
                     }
                     return true

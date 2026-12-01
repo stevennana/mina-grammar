@@ -60,7 +60,26 @@ class AXTarget: EditorTarget {
     }
 
     var diagnosticEditor: DiagnosticEditor { .other }
-    func apply(_ replacement: String, excluding: Set<String>) -> ApplyResult {
+    static func webDocument(_ field: AXUIElement) -> AXUIElement? {
+        var element = field
+        for _ in 0..<64 {
+            guard let parent = attribute(element, kAXParentAttribute), CFGetTypeID(parent) == AXUIElementGetTypeID() else { return nil }
+            element = parent as! AXUIElement
+            if attribute(element, kAXRoleAttribute) as? String == "AXWebArea" { return element }
+        }
+        return nil
+    }
+
+    var preferredInsertion: InsertionMethod? { nil }
+
+    func selectedTargetMatches(excluding: Set<String>) -> Bool {
+        guard NSWorkspace.shared.frontmostApplication?.bundleIdentifier == sourceAppID,
+              let current = AXEditor.capture(excluding: excluding), sameOrigin(as: current) else { return false }
+        return current.selection.location == range.location && current.selection.length == range.length &&
+            current.document.utf16.elementsEqual(document.utf16)
+    }
+
+    @MainActor func apply(_ replacement: String, excluding: Set<String>) async -> ApplyResult {
         guard AXIsProcessTrusted() else { return .permission }
         guard let current = AXEditor.capture(excluding: excluding), current.matches(self) else { return .changed }
         if selection.location != range.location || selection.length != range.length {
@@ -68,11 +87,15 @@ class AXTarget: EditorTarget {
             guard let value = AXValueCreate(.cfRange, &span),
                   AXUIElementSetAttributeValue(element, kAXSelectedTextRangeAttribute as CFString, value) == .success else { return .writeFailed }
         }
-        guard let selected = AXEditor.capture(excluding: excluding), selected.sourceAppID == sourceAppID,
-              selected.window == window, selected.documentID == documentID, CFEqual(selected.element, element),
-              selected.selection.location == range.location, selected.selection.length == range.length,
-              selected.document.utf16.elementsEqual(document.utf16) else { return .changed }
         let expected = (document as NSString).replacingCharacters(in: range, with: replacement)
+        var settable = DarwinBoolean(false)
+        let status = AXUIElementIsAttributeSettable(element, kAXSelectedTextAttribute as CFString, &settable)
+        let method = InsertionMethod.choose(preferred: preferredInsertion,
+                                            directWriteReported: status == .success && settable.boolValue,
+                                            webContent: Self.webDocument(element) != nil)
+        if method == .paste { return await paste(replacement, expected: expected, excluding: excluding) }
+        guard selectedTargetMatches(excluding: excluding) else { return .changed }
+        EditorTestEvent.directWrite.emit()
         guard AXUIElementSetAttributeValue(element, kAXSelectedTextAttribute as CFString, replacement as CFString) == .success,
               let actual = attribute(element, kAXValueAttribute) as? String,
               actual.utf16.elementsEqual(expected.utf16) else { return .uncertain }
@@ -81,9 +104,13 @@ class AXTarget: EditorTarget {
 
     public var selected: Bool { selection.length > 0 }
 
+    func sameOrigin(as other: AXTarget) -> Bool {
+        sourceAppID == other.sourceAppID && window == other.window && documentID == other.documentID && CFEqual(element, other.element)
+    }
+
     public func matches(_ other: any EditorTarget) -> Bool {
         guard let other = other as? AXTarget else { return false }
-        return window == other.window && documentID == other.documentID && CFEqual(element, other.element) && document.utf16.elementsEqual(other.document.utf16) && range == other.range &&
+        return sameOrigin(as: other) && document.utf16.elementsEqual(other.document.utf16) && range == other.range &&
         selection.location == other.selection.location && selection.length == other.selection.length
     }
 

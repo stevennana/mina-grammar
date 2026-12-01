@@ -2,7 +2,7 @@
 
 Mina Grammar is a macOS menu bar app for translating Korean into English, correcting English grammar, and refining wording. Click the button beside a sentence to request a suggestion from your configured AI provider. The app sends the target text and the writing instruction when you ask for a suggestion.
 
-**Version 0.0.14** · Local, ad hoc signed DMG · Installation tested on Apple Silicon with macOS 15.6.1
+**Version 0.0.15** · Local, ad hoc signed DMG · Installation tested on Apple Silicon with macOS 15.6.1
 
 | Guide | What it covers |
 |---|---|
@@ -13,7 +13,7 @@ Mina Grammar is a macOS menu bar app for translating Korean into English, correc
 ## Try it
 
 1. Open **Aa → Settings → AI Connection**. Choose Claude or an OpenAI-compatible server. You can search the model catalog on servers such as OpenRouter.
-2. Open **Editor** to request macOS Accessibility permission for inline suggestions. Use the **App permissions** table to search discovered apps and select Exclude, Copy, or Insert. Messages, Chrome, Safari, and Visual Studio Code default to Copy based on editor tests. TextEdit, Notes, and untested apps default to Insert. Insert offers Copy and a targeted replacement attempt even in untested apps. **Exclusive App** on an inline card immediately excludes its source app. In **Style**, choose a default writing style and optional per-app overrides.
+2. Open **Editor** to request macOS Accessibility permission for inline suggestions. Use the **App permissions** table to search discovered apps and select Exclude, Copy, or Insert. Chrome, Safari, and Visual Studio Code default to Copy. Messages, TextEdit, Notes, and untested apps default to Insert. Insert offers Copy and a targeted replacement attempt even in untested apps. **Exclusive App** on an inline card immediately excludes its source app. In **Style**, choose a default writing style and optional per-app overrides.
 3. Click the sentence button. In TextEdit, **Insert ⇥** lets you press Tab to replace the current sentence or selection. Press ⌘Z to restore the original. A small **C** in the upper-right corner identifies copy-only results.
 
 ## Editor support
@@ -22,9 +22,9 @@ Mina Grammar is a macOS menu bar app for translating Korean into English, correc
 |---|---|
 | TextEdit, plain text | Sentence detection, suggestions, copy, targeted replacement, Tab acceptance, and one-step undo |
 | Apple Notes, plain text in the note body | Suggestions, copy, verified partial replacement, Tab acceptance, and one-step undo |
-| Messages, unsent message body | Suggestions and copy. Native AX replacement returned success without changing the draft. |
-| Safari, standard HTML textareas and basic contenteditable fields | Suggestions and copy, scroll tracking, and dismissal on context changes. Tab retains its browser behavior. |
-| Chrome and Visual Studio Code | Conditional suggestions and copy in isolated test profiles. Default configurations and direct replacement require further verification. |
+| Messages, unsent message body | Suggestions, copy, targeted paste, and one-step undo in the composer. |
+| Safari, standard HTML textareas and basic contenteditable fields | Copy by default, with native Tab navigation. Explicit Insert passed targeted paste and Undo on both fixture types. |
+| Chrome and Visual Studio Code | Conditional targeted paste and Undo in isolated, accessibility-enabled profiles. Default profiles did not expose the test body. VS Code badge availability varied across runs. |
 
 Check the [support register](docs/editor-support-register.md) for version-specific limits and retest conditions, and the [Safari E2E report](docs/safari-e2e-0.0.8.md) for the tested input types.
 
@@ -38,7 +38,7 @@ cd mina-grammar
 ./scripts/package-dmg.sh --local
 ```
 
-Open `.build/releases/MinaGrammar-0.0.14.dmg` and drag the app to Applications. To choose your own display name and file name, for example:
+Open `.build/releases/MinaGrammar-0.0.15.dmg` and drag the app to Applications. To choose your own display name and file name, for example:
 
 ```sh
 APP_NAME="Steven's Grammar" ./scripts/package-dmg.sh --local

@@ -37,7 +37,7 @@ func browserCase(_ kind: String, app: InstalledApp, html: String, directory: URL
     defer { window.close() }
     let field = try until("Missing fixture content") { window.field.flatMap { attr($0, kAXValueAttribute) as? String == original ? $0 : nil } }
     let second = (original as NSString).range(of: phrase, options: .backwards)
-    if kind == "rich" { try window.key(19, flags: fixtureFlags) } // Ctrl-Option-2 selects the second occurrence.
+    try window.key(kind == "rich" ? 19 : 18, flags: fixtureFlags) // Ctrl-Option-2 selects the second occurrence.
     let selection = try until("Wrong occurrence") { targetRange(field).flatMap {
         $0.location == second.location + (kind == "rich" ? 0 : 4) && $0.length == (kind == "rich" ? second.length : 0) ? $0 : nil
     }}
@@ -186,8 +186,8 @@ func textEditCase(_ app: InstalledApp, directory: URL, actions: String = "both")
 func run() throws {
     let option = CommandLine.arguments.count == 4 ? CommandLine.arguments[3] : ""
     let live = option == "--live"
-    guard CommandLine.arguments.count == 3 || (CommandLine.arguments.count == 4 && ["--live", "--notes", "--messages", "--unregistered", "--ignore-write"].contains(option)) else {
-        throw TestFailure("Expected bundle, fixture template and optional --live, --notes, --messages or --unregistered")
+    guard CommandLine.arguments.count == 3 || (CommandLine.arguments.count == 4 && ["--live", "--notes", "--messages", "--unregistered", "--ignore-write", "--paste", "--chrome", "--vscode", "--chrome-default", "--vscode-default"].contains(option)) else {
+        throw TestFailure("Expected a bundle, a fixture template and at most one documented editor test option")
     }
     guard AXIsProcessTrusted() else { throw TestFailure("Driver requires Accessibility permission") }
     guard NSRunningApplication.runningApplications(withBundleIdentifier: "com.stevennana.LightGrammar").isEmpty else {
@@ -195,11 +195,17 @@ func run() throws {
     }
     let bundle = URL(fileURLWithPath: CommandLine.arguments[1])
     let html = try String(contentsOfFile: CommandLine.arguments[2], encoding: .utf8)
-    let dir = FileManager.default.temporaryDirectory.appendingPathComponent("MinaGrammar-E2E-" + UUID().uuidString)
+    // Electron creates a Unix domain socket under its profile; keep the directory name short.
+    let dir = FileManager.default.temporaryDirectory.appendingPathComponent("mg-" + UUID().uuidString.prefix(12))
     try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
     defer { try? FileManager.default.removeItem(at: dir) }
-    if ["--notes", "--messages", "--unregistered", "--ignore-write"].contains(option) {
+    if ["--notes", "--messages", "--unregistered", "--ignore-write", "--paste"].contains(option) {
         try preparedEditor(bundle: bundle, directory: dir, option: option)
+        return
+    }
+    if option.hasPrefix("--chrome") || option.hasPrefix("--vscode") {
+        try isolatedEditor(bundle: bundle, directory: dir, html: html, chrome: option.hasPrefix("--chrome"),
+                           forceAccessibility: !option.hasSuffix("-default"))
         return
     }
     if live {
@@ -241,6 +247,26 @@ func run() throws {
         ])
         defer { configured.stop() }
         try textEditCase(configured, directory: dir, actions: mode)
+    }
+    let override = try InstalledApp(bundle: bundle, directory: dir,
+                                    arguments: ["-appPolicyModes", "{ \"com.apple.Safari\" = insert; }"])
+    do {
+        defer { override.stop() }
+        for kind in ["plain", "rich"] {
+            let window = try safari(kind, html: html, directory: dir)
+            defer { window.close() }
+            let field = try until("Missing Safari input") { window.field.flatMap { attr($0, kAXValueAttribute) as? String == original ? $0 : nil } }
+            try window.key(19, flags: fixtureFlags)
+            try override.press("Translate", from: window)
+            try override.press("Insert", from: window)
+            let span = (original as NSString).range(of: phrase, options: .backwards)
+            let expected = (original as NSString).replacingCharacters(in: span, with: answer)
+            _ = try until("Safari paste failed in " + kind) { attr(field,kAXValueAttribute) as? String == expected ? true : nil }
+            try window.key(6, flags: .maskCommand)
+            _ = try until("Safari undo failed") { attr(field,kAXValueAttribute) as? String == original ? true : nil }
+            record("Safari " + kind + ": explicit Insert replaced the second occurrence and Undo restored all lines")
+        }
+        try expect(try override.count("pasteWrite") == 2 && override.count("directWrite") == 0, "Wrong Safari insertion path")
     }
     try denyCase(bundle: bundle, html: html, directory: dir, excluded: false)
     try denyCase(bundle: bundle, html: html, directory: dir, excluded: true)

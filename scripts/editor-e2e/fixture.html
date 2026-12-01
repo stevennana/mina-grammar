@@ -43,7 +43,7 @@ function target(select) {
     field.setSelectionRange(start + (select ? 0 : 4), start + (select ? phrase.length : 4));
   }
 }
-window.addEventListener('load', () => setTimeout(() => target(false), 200));
+window.addEventListener('load', () => target(false));
 // Fixture-only input, sent to this window by the native test driver.
 window.addEventListener('keydown', event => {
   if (!event.ctrlKey || !event.altKey) return;

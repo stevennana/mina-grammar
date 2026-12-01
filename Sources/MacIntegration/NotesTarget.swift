@@ -2,6 +2,7 @@ import ApplicationServices
 import Application
 
 final class NotesTarget: AXTarget {
+    override var preferredInsertion: InsertionMethod? { .direct }
     static let bundleID = "com.apple.Notes"
 
     override class func accepts(_ element: AXUIElement) -> Bool {
@@ -9,8 +10,8 @@ final class NotesTarget: AXTarget {
             attribute(element, kAXIdentifierAttribute) as? String == "Note Body Text View"
     }
 
-    override func apply(_ replacement: String, excluding: Set<String>) -> ApplyResult {
+    override func apply(_ replacement: String, excluding: Set<String>) async -> ApplyResult {
         guard !text.contains("\u{FFFC}") else { return .writeFailed }
-        return super.apply(replacement, excluding: excluding)
+        return await super.apply(replacement, excluding: excluding)
     }
 }

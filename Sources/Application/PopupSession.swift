@@ -35,6 +35,9 @@ import Foundation
     public func finish(_ ticket: Ticket, success: Bool) {
         if accepts(ticket) { phase = success ? .ready : .failed }
     }
+    public func ownsApply(_ ticket: Ticket) -> Bool {
+        phase == .applying && ticket.location == location && ticket.revision == revision
+    }
     public func beginApply(_ ticket: Ticket) -> Bool {
         guard phase == .ready, accepts(ticket) else { return false }
         phase = .applying

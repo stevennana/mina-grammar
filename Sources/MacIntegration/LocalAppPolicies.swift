@@ -8,7 +8,7 @@ public struct LocalAppPolicies {
         TextEditTarget.bundleID: .insert,
         NotesTarget.bundleID: .insert,
         SafariTarget.bundleID: .copy,
-        MessagesTarget.bundleID: .copy,
+        MessagesTarget.bundleID: .insert,
         "com.google.Chrome": .copy,
         "com.microsoft.VSCode": .copy
     ]

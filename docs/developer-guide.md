@@ -38,15 +38,15 @@ Pass the same value to the DMG script, which rebuilds the app.
 
 ```sh
 APP_NAME="Steven's Grammar" ./scripts/package-dmg.sh --local
-(cd .build/releases && shasum -a 256 -c "Steven's Grammar-0.0.14.dmg.sha256")
+(cd .build/releases && shasum -a 256 -c "Steven's Grammar-0.0.15.dmg.sha256")
 ```
 
 | Item | Result |
 |---|---|
 | App bundle | `.build/Steven's Grammar.app` |
 | Finder display name and settings title | `Steven's Grammar` and `Steven's Grammar Settings` |
-| Installer | `.build/releases/Steven's Grammar-0.0.14.dmg` |
-| Mounted volume | `Steven's Grammar 0.0.14` |
+| Installer | `.build/releases/Steven's Grammar-0.0.15.dmg` |
+| Mounted volume | `Steven's Grammar 0.0.15` |
 | Image contents | `Steven's Grammar.app` and an Applications shortcut |
 
 These builds share a bundle identity, preferences, and Keychain services. The diagnostic storage directory and bundle ID retain their historical internal identifiers so an upgrade can read existing records and settings. The executable is always `MinaGrammar`. Run one copy at a time and check Accessibility permission after installation. Names cannot contain slashes, colons, or control characters.
@@ -55,7 +55,7 @@ These builds share a bundle identity, preferences, and Keychain services. The di
 
 ```sh
 ./scripts/package-dmg.sh --local
-(cd .build/releases && shasum -a 256 -c MinaGrammar-0.0.14.dmg.sha256)
+(cd .build/releases && shasum -a 256 -c MinaGrammar-0.0.15.dmg.sha256)
 ```
 
 Copy the app to Applications, eject the DMG, and test the installed copy. For a custom name:
@@ -111,6 +111,10 @@ End.
 
 Run `./scripts/test-editors.sh /Applications/MinaGrammar.app --notes`. The expected result is one Tab replacement at the second occurrence followed by a single undo that restores all five lines.
 
-For Messages, use the single unsent line `MG test. She have sent the report. End.` and run `./scripts/test-editors.sh /Applications/MinaGrammar.app --messages`. This checks that an explicit Insert preference offers both actions without C, attempts one replacement, and leaves the draft intact on the tested Messages version.
+For Messages, use the single unsent line `MG test. She have sent the report. End.` and run `./scripts/test-editors.sh /Applications/MinaGrammar.app --messages`. This verifies both actions in the default Insert mode, a single targeted paste into the draft, one Undo and clipboard restoration.
 
 Run `./scripts/test-editors.sh /Applications/MinaGrammar.app --unregistered` to exercise the default Insert policy with a disposable AppKit editor that has no registered adapter or override. Repeat with `--ignore-write` to verify that the same buttons appear when the editor ignores a write, the source remains intact, and the incident dialog opens.
+
+Use `--paste` for an unregistered editor that reports selected text as non-settable. Use `--chrome` and `--vscode` to probe separate profiles with renderer accessibility enabled and Insert explicitly selected. The Code profile additionally enables editor accessibility support. The default suite covers both Safari Copy mode and explicit Insert on its plain and rich web fixtures.
+
+Use `--chrome-default` and `--vscode-default` for the same isolated fixtures without accessibility flags. A missing readable body is reported as a failed prerequisite. The driver uses a disposable profile and leaves ordinary user profiles intact.
