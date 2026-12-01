@@ -47,6 +47,7 @@ private final class SuggestionPanel: NSPanel {
     }
 
     public func card(source: String, mode: WritingMode, styleName: String, at rect: CGRect, output: String?, failure: SuggestionFailure?,
+                     incident: DiagnosticEvent?, export: @escaping (DiagnosticScope) -> Void,
                      settingsHint: String, configure: (() -> Void)?,
                      copy: @escaping () -> Void, apply: (() -> Bool)?, editorTabAvailable: Bool, close: @escaping () -> Void,
                      request: @escaping (WritingMode) -> Void) {
@@ -87,6 +88,7 @@ private final class SuggestionPanel: NSPanel {
                 }
             } else if let failure {
                 Text(failure.message)
+                if let incident { IncidentDetails(event: incident) { export(.operation(incident.operationID)) } }
                 switch failure.recovery {
                 case .settings:
                     Text(settingsHint).font(.caption)

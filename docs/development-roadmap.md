@@ -4,7 +4,7 @@
 
 ## 현재 기준과 다음 개발 대상
 
-0.0.5 이후 설계안인 [오류 안내와 진단 로그 내보내기](error-reporting.md)에 구현 순서와 UI 통과 기준을 기록했다.
+0.0.6에서 [오류 안내와 진단 로그 내보내기](error-reporting.md)를 구현하고 TextEdit 재시도 복구와 진단 파일 내보내기를 검증했다.
 
 0.0.4에서 [문체 지시문과 앱별 기본값](writing-style-profiles.md)을 구현하고 설정·TextEdit UI를 검증했다.
 

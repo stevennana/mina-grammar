@@ -100,21 +100,29 @@ func send(_ request: URLRequest, configuration: URLSessionConfiguration) async t
     let response: URLResponse
     do { (data, response) = try await session.data(for: request) }
     catch let error as URLError {
+        let failure: SuggestionFailure
         switch error.code {
         case .cancelled: throw CancellationError()
-        case .timedOut: throw SuggestionFailure.timeout
-        default: throw SuggestionFailure.network
+        case .timedOut: failure = .timeout
+        case .notConnectedToInternet: failure = .offline
+        case .cannotFindHost, .dnsLookupFailed: failure = .dns
+        case .secureConnectionFailed, .serverCertificateHasBadDate, .serverCertificateUntrusted,
+             .serverCertificateHasUnknownRoot, .serverCertificateNotYetValid, .clientCertificateRequired,
+             .clientCertificateRejected: failure = .tls
+        default: failure = .network
         }
+        throw ReportedFailure(failure, osCode: error.errorCode)
     }
     guard let http = response as? HTTPURLResponse else { throw SuggestionFailure.invalidReply }
+    let failure: SuggestionFailure
     switch http.statusCode {
-    case 200: break
-    case 401, 403: throw SuggestionFailure.authentication
-    case 404: throw SuggestionFailure.unavailableModel
-    case 408: throw SuggestionFailure.timeout
-    case 429: throw SuggestionFailure.rateLimited(until: Claude.retryDate(http.value(forHTTPHeaderField: "Retry-After")))
-    case 500...599: throw SuggestionFailure.service
-    default: throw SuggestionFailure.rejected
+    case 200: return data
+    case 401, 403: failure = .authentication
+    case 404: failure = .unavailableModel
+    case 408: failure = .timeout
+    case 429: failure = .rateLimited(until: Claude.retryDate(http.value(forHTTPHeaderField: "Retry-After")))
+    case 500...599: failure = .service
+    default: failure = .rejected
     }
-    return data
+    throw ReportedFailure(failure, httpStatus: http.statusCode)
 }

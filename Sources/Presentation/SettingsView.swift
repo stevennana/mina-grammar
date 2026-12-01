@@ -37,17 +37,21 @@ public struct SettingsView: View {
     @State private var lookup: UUID?
     @State private var pickingModel = false
     @State private var search = ""
+    private let diagnostics: Diagnostics
+    private let export: (DiagnosticScope) -> Void
     private let models: (String, String) async throws -> [String]
     private let chooseApp: () -> String?
     private let appName: (String) -> String
     private let permission: (Bool) -> Bool
     private let save: (ConnectionPreferences, String) -> String?
     private let close: () -> Void
-    public init(initial: ConnectionPreferences, chooseApp: @escaping () -> String?, appName: @escaping (String) -> String, permission: @escaping (Bool) -> Bool,
+    public init(initial: ConnectionPreferences, diagnostics: Diagnostics, export: @escaping (DiagnosticScope) -> Void, chooseApp: @escaping () -> String?, appName: @escaping (String) -> String, permission: @escaping (Bool) -> Bool,
                 models: @escaping (String, String) async throws -> [String],
                 save: @escaping (ConnectionPreferences, String) -> String?, close: @escaping () -> Void) {
         _draft = State(initialValue: initial)
         _trusted = State(initialValue: permission(false))
+        self.diagnostics = diagnostics
+        self.export = export
         self.chooseApp = chooseApp
         self.appName = appName
         self.models = models
@@ -92,6 +96,7 @@ public struct SettingsView: View {
                         Text("터미널에서 실행하면 ANTHROPIC_API_KEY와 ANTHROPIC_BASE_URL을 읽습니다.").foregroundStyle(.secondary)
                     }
                 }.formStyle(.grouped).tabItem { Label("AI 연결", systemImage: "network") }
+                DiagnosticsView(diagnostics: diagnostics, export: export).tabItem { Label("진단", systemImage: "stethoscope") }
                 StyleSettings(styles: $draft.styles, chooseApp: chooseApp, appName: appName).tabItem { Label("문체", systemImage: "text.quote") }
                 Form {
                     HStack {
@@ -134,7 +139,7 @@ public struct SettingsView: View {
                 pickingModel = !ids.isEmpty
             } catch let failure {
                 guard !Task.isCancelled, lookup == ticket else { return }
-                error = (failure as? SuggestionFailure)?.message ?? "모델 목록을 불러올 수 없습니다."
+                error = ReportedFailure(failure).failure.message
             }
             lookup = nil
         }

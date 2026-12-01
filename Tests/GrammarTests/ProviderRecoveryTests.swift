@@ -10,8 +10,9 @@ private final class StubTransport: URLProtocol {
     override func startLoading() {
         let url = request.url!
         let scenario = url.pathComponents[1]
-        if scenario == "offline" || scenario == "timeout" {
-            client?.urlProtocol(self, didFailWithError: URLError(scenario == "offline" ? .notConnectedToInternet : .timedOut))
+        let failures: [String: URLError.Code] = ["offline": .notConnectedToInternet, "timeout": .timedOut, "dns": .cannotFindHost, "tls": .serverCertificateUntrusted]
+        if let failure = failures[scenario] {
+            client?.urlProtocol(self, didFailWithError: URLError(failure))
             return
         }
         if ["contract", "compatible", "style-claude", "style-compatible"].contains(scenario) {
@@ -59,23 +60,28 @@ private final class StubTransport: URLProtocol {
     override func stopLoading() {}
 }
 
-@Test(arguments: ["401","403","404","429","500","529","timeout","offline","truncated","malformed","400"])
+@Test(arguments: ["401","403","404","429","500","529","timeout","offline","dns","tls","truncated","malformed","400"])
 func adapterRecovery(_ scenario: String) async throws {
     let provider = try Claude(model: "test", key: "fixture", baseURL: "https://fixture.invalid/" + scenario)
     provider.configuration.protocolClasses = [StubTransport.self]
     do {
         _ = try await provider.suggest("Example", mode: .correct)
         Issue.record("Fault returned a replacement")
-    } catch let error as SuggestionFailure {
+    } catch {
+        let report = ReportedFailure(error)
+        let error = report.failure
         switch scenario {
         case "401", "403": #expect(error == .authentication && error.recovery == .settings)
         case "404": #expect(error == .unavailableModel)
         case "429":
             guard case .rateLimited(let until) = error, let until else { Issue.record("Missing retry time"); return }
+            #expect(report.httpStatus == 429)
             #expect((55...61).contains(until.timeIntervalSinceNow))
         case "500", "529": #expect(error == .service && error.recovery == .retry(after: nil))
+        case "dns": #expect(error == .dns)
+        case "tls": #expect(error == .tls)
         case "timeout": #expect(error == .timeout)
-        case "offline": #expect(error == .network)
+        case "offline": #expect(error == .offline && report.osCode == URLError.notConnectedToInternet.rawValue)
         case "truncated": #expect(error == .incomplete && error.recovery == .close)
         case "malformed": #expect(error == .invalidReply)
         default: #expect(error == .rejected)
@@ -112,7 +118,9 @@ func chatCompletionContract(_ scenario: String) async throws {
     do {
         let output = try await provider.suggest("She have sent the report.", mode: .correct)
         #expect(scenario == "compatible" && output == "She has sent the report.")
-    } catch let error as SuggestionFailure {
+    } catch {
+        let report = ReportedFailure(error)
+        let error = report.failure
         #expect(error == (scenario == "401" ? .authentication : scenario == "length" ? .incomplete : .invalidReply))
         #expect(scenario != "compatible")
     }

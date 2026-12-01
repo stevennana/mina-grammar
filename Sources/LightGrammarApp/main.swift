@@ -14,6 +14,8 @@ import AIIntegration
     init(editor: any EditorAccess) { self.editor = editor }
     let styles: any StylePreferencesStore = LocalStyleStore()
     let session = SuggestionSession()
+    let diagnostics = Diagnostics(journal: LocalDiagnosticJournal())
+    var retentionTimer: Timer?
     let defaults = UserDefaults.standard
     lazy var exampleProvider = Examples(delayMilliseconds: defaults.integer(forKey: "exampleDelayMS"),
                                  failFirst: defaults.bool(forKey: "exampleFailFirst"))
@@ -36,9 +38,20 @@ import AIIntegration
     var excluded: Set<String> { Set(defaults.stringArray(forKey: "excluded") ?? []) }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        let lastPID = Int32(truncatingIfNeeded: defaults.integer(forKey: "diagnosticSessionPID"))
+        let activePrevious = lastPID > 0 && NSRunningApplication(processIdentifier: lastPID)?.bundleIdentifier == Bundle.main.bundleIdentifier
+        let interrupted = defaults.bool(forKey: "diagnosticSessionOpen") && !activePrevious
+        if interrupted {
+            diagnostics.record(DiagnosticEvent(.lifecycle, code: .interrupted))
+        }
+        defaults.set(Int(ProcessInfo.processInfo.processIdentifier), forKey: "diagnosticSessionPID")
+        defaults.set(true, forKey: "diagnosticSessionOpen")
+        retentionTimer = Timer.scheduledTimer(withTimeInterval: 3600, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.diagnostics.refresh() }
+        }
         status = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         status.button?.title = "Aa"
-        status.button?.toolTip = "Light Grammar"
+        status.button?.toolTip = interrupted ? "Light Grammar · 이전 실행이 정상 종료되지 않았을 수 있습니다. 설정 → 진단에서 확인하세요." : "Light Grammar"
         status.button?.setAccessibilityLabel("Light Grammar 글쓰기 메뉴")
         let menu = NSMenu()
         for (title, action) in [
@@ -122,7 +135,12 @@ import AIIntegration
         guard !modal, !paused, suspended.isEmpty else { return }
         if popup.cardVisible && tracked == nil { return }
         guard let now = editor.snapshot(excluding: excluded) else {
-            if tracked != nil { reset() }
+            if let tracked {
+                if !AXIsProcessTrusted() {
+                    diagnostics.record(DiagnosticEvent(.lifecycle, code: .permission, editor: tracked.diagnosticEditor))
+                }
+                reset()
+            }
             return
         }
         guard let old = tracked, old.matches(now) else {
@@ -183,7 +201,7 @@ import AIIntegration
         begin(source: target.text, mode: mode, rect: rect)
     }
 
-    func begin(source: String, mode: WritingMode, rect: CGRect, snapshot: StyleProfile? = nil) {
+    func begin(source: String, mode: WritingMode, rect: CGRect, snapshot: StyleProfile? = nil, attempt: DiagnosticAttempt = DiagnosticAttempt()) {
         if let target = tracked {
             guard let now = editor.capture(excluding: excluded), target.matches(now) else { reset(); return }
         }
@@ -205,23 +223,40 @@ import AIIntegration
         }
         if owner != nil { editorDismissal.start(dismiss: close) }
         dismissal.start(outside: { [weak self] in self?.overlay.containsMouse == false }, dismiss: close)
-        func show(_ output: String?, _ failure: SuggestionFailure?) {
+        var providerKind: DiagnosticProvider = .examples
+        let category: DiagnosticEditor = owner?.diagnosticEditor ?? .manual
+        func show(_ output: String?, _ report: ReportedFailure?) {
+            let failure = report?.failure
             guard valid() else { return }
             if output != nil || failure != nil { popup.finish(ticket, success: output != nil) }
+            var incident: DiagnosticEvent?
+            if let report {
+                let retryAt: Date?
+                if case .rateLimited(let date) = report.failure { retryAt = date } else { retryAt = nil }
+                let event = DiagnosticEvent(.suggest, code: report.failure.diagnosticCode, attempt: attempt,
+                    provider: providerKind, mode: mode, editor: category, httpStatus: report.httpStatus, osCode: report.osCode, retryAt: retryAt)
+                diagnostics.record(event)
+                incident = event
+            } else if output != nil && attempt.number > 1 {
+                diagnostics.record(DiagnosticEvent(.suggest, code: .recovered, attempt: attempt, provider: providerKind, mode: mode, editor: category))
+            }
             var apply: (() -> Bool)?
             if let owner, let output, output != source, owner.canApply {
                 apply = { [weak self] in
                     guard let self, valid(), self.popup.beginApply(ticket) else { return false }
-                    let success = owner.apply(output, excluding: self.excluded)
+                    let writeAttempt = DiagnosticAttempt()
+                    let result = owner.apply(output, excluding: self.excluded)
                     self.editor.stop()
                     self.dismissCard(at: self.editor.capture(excluding: self.excluded))
-                    if !success { NSSound.beep() }
+                    DispatchQueue.main.async {
+                        self.reportApply(result, attempt: writeAttempt, owner: owner, mode: mode, editorCategory: category)
+                    }
                     return true
                 }
             }
             let editorTabAvailable = apply.map { editorTab.arm(accept: $0) } ?? false
             overlay.card(source: source, mode: mode, styleName: style.name, at: lastRect ?? rect, output: output, failure: failure,
-                         settingsHint: "설정의 AI 연결에서 인증 방식과 모델을 확인하세요.", configure: { [weak self] in
+                         incident: incident, export: exportDiagnostics, settingsHint: "설정의 AI 연결에서 인증 방식과 모델을 확인하세요.", configure: { [weak self] in
                              if valid() { self?.settings() }
                          }, copy: {
                 if let output, valid() {
@@ -232,7 +267,8 @@ import AIIntegration
             }, apply: apply, editorTabAvailable: editorTabAvailable, close: close, request: { [weak self] next in
                 guard let self, valid() else { return }
                 if case .retry(let date) = failure?.recovery, let date, Date() < date { return }
-                self.begin(source: source, mode: next, rect: self.lastRect ?? rect, snapshot: style)
+                self.begin(source: source, mode: next, rect: self.lastRect ?? rect, snapshot: style,
+                           attempt: failure != nil && next == mode ? attempt.retry() : DiagnosticAttempt())
             })
         }
         session.cancel()
@@ -242,25 +278,28 @@ import AIIntegration
             switch defaults.string(forKey: "provider") {
             case "examples": provider = exampleProvider
             case "openai":
+                providerKind = .openAICompatible
                 guard let url = defaults.string(forKey: "openAIBaseURL"), let model = defaults.string(forKey: "openAIModel"),
                       let key = try openAIKey(url) else { throw SuggestionFailure.configuration }
                 provider = try OpenAICompatible(baseURL: url, model: model, key: key)
             case "keychain":
-                guard let model = defaults.string(forKey: "model"), let key = Secret.read() else {
+                providerKind = .claude
+                guard let model = defaults.string(forKey: "model"), let key = try Secret.read() else {
                     throw SuggestionFailure.configuration
                 }
                 provider = try Claude(model: model, key: key)
             default:
+                providerKind = .claude
                 if let environment = try Claude.fromEnvironment() { provider = environment }
                 else if defaults.string(forKey: "provider") == "environment" {
                     throw SuggestionFailure.configuration
-                } else { provider = Examples() }
+                } else { providerKind = .examples; provider = Examples() }
             }
-        } catch { show(nil, (error as? SuggestionFailure) ?? .invalidReply); return }
+        } catch { show(nil, ReportedFailure(error)); return }
         session.start(source, mode: mode, style: style, provider: provider) { result in
             switch result {
             case .success(let output): show(output, nil)
-            case .failure(let error): show(nil, (error as? SuggestionFailure) ?? .invalidReply)
+            case .failure(let error): show(nil, ReportedFailure(error))
             }
         }
     }
@@ -313,11 +352,21 @@ import AIIntegration
         window.delegate = self
         window.title = "Light Grammar 설정"
         window.isReleasedWhenClosed = false
-        window.contentView = NSHostingView(rootView: SettingsView(initial: initial, chooseApp: AppSelection.choose, appName: AppSelection.name, permission: { request in
+        window.contentView = NSHostingView(rootView: SettingsView(initial: initial, diagnostics: diagnostics, export: exportDiagnostics, chooseApp: AppSelection.choose, appName: AppSelection.name, permission: { request in
             request ? AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary) : AXIsProcessTrusted()
         }, models: { url, entered in
-            guard let key = entered.isEmpty ? try self.openAIKey(url) : entered else { throw SuggestionFailure.configuration }
-            return try await OpenAICompatible.models(baseURL: url, key: key)
+            let attempt = DiagnosticAttempt()
+            do {
+                guard let key = entered.isEmpty ? try self.openAIKey(url) : entered else { throw SuggestionFailure.configuration }
+                return try await OpenAICompatible.models(baseURL: url, key: key)
+            } catch {
+                if !Task.isCancelled && !(error is CancellationError) {
+                    let report = ReportedFailure(error)
+                    self.diagnostics.record(DiagnosticEvent(.models, code: report.failure.diagnosticCode, attempt: attempt,
+                        provider: .openAICompatible, httpStatus: report.httpStatus, osCode: report.osCode))
+                }
+                throw error
+            }
         }, save: { draft, key in
             self.saveSettings(draft, key: key, initial: initial)
         }, close: { [weak window] in window?.close() }))
@@ -332,7 +381,7 @@ import AIIntegration
     }
 
     private func openAIKey(_ url: String) throws -> String? {
-        Secret.read(service: try openAIService(url)) ?? OpenAICompatible.environmentKey(for: url)
+        try Secret.read(service: openAIService(url)) ?? OpenAICompatible.environmentKey(for: url)
     }
 
     private func openAIService(_ url: String) throws -> String {
@@ -352,20 +401,76 @@ import AIIntegration
             do { service = openAI ? try openAIService(url) : "LightGrammar.Claude" }
             catch { return "HTTPS Base URL을 입력하세요. 로컬 서버는 HTTP도 사용할 수 있습니다." }
             if key.isEmpty {
-                guard Secret.read(service: service) != nil || (openAI && OpenAICompatible.environmentKey(for: url) != nil) else { return "이 연결에 사용할 API 키를 입력하세요." }
+                do {
+                    guard try Secret.read(service: service) != nil || (openAI && OpenAICompatible.environmentKey(for: url) != nil) else {
+                        return "이 연결에 사용할 API 키를 입력하세요."
+                    }
+                } catch {
+                    diagnostics.record(DiagnosticEvent(.settings, code: .keychain, osCode: ReportedFailure(error).osCode))
+                    return SuggestionFailure.keychain.message
+                }
             } else {
-                guard key.rangeOfCharacter(from: .newlines) == nil, Secret.save(key, service: service) else {
+                guard key.rangeOfCharacter(from: .newlines) == nil else { return "키에 줄바꿈이 포함돼 있습니다." }
+                do { try Secret.save(key, service: service) } catch {
+                    diagnostics.record(DiagnosticEvent(.settings, code: .keychain, osCode: ReportedFailure(error).osCode))
                     return "키를 저장할 수 없습니다. 입력값과 키체인 접근을 확인하세요."
                 }
             }
             defaults.set(model, forKey: openAI ? "openAIModel" : "model")
             if openAI { defaults.set(url, forKey: "openAIBaseURL") }
         }
-        do { try styles.save(draft.styles) } catch { return "문체 설정을 저장할 수 없습니다." }
+        do { try styles.save(draft.styles) } catch { diagnostics.record(DiagnosticEvent(.settings, code: .settings)); return "문체 설정을 저장할 수 없습니다." }
         defaults.set(draft.mode.rawValue, forKey: "provider")
         defaults.set(draft.excluded.sorted(), forKey: "excluded")
         reset()
         return nil
+    }
+
+    private func reportApply(_ result: ApplyResult, attempt: DiagnosticAttempt, owner: any EditorTarget,
+                             mode: WritingMode, editorCategory: DiagnosticEditor) {
+        let code: DiagnosticCode
+        let message: String
+        switch result {
+        case .success, .changed: return
+        case .permission: code = .permission; message = "손쉬운 사용 권한을 확인하세요."
+        case .writeFailed: code = .write; message = "편집기에 쓸 수 없습니다. 입력 필드를 확인하세요."
+        case .uncertain: code = .uncertain; message = "적용 여부를 확인할 수 없습니다. 편집기에서 문장을 확인하세요."
+        }
+        let event = DiagnosticEvent(.apply, code: code, attempt: attempt, mode: mode, editor: editorCategory)
+        diagnostics.record(event)
+        guard NSWorkspace.shared.frontmostApplication?.bundleIdentifier == owner.sourceAppID else { return }
+        let alert = NSAlert()
+        alert.messageText = message
+        alert.informativeText = event.summary
+        alert.addButton(withTitle: "닫기")
+        alert.addButton(withTitle: "이 오류 로그 저장…")
+        if alert.runModal() == .alertSecondButtonReturn { exportDiagnostics(.operation(event.operationID)) }
+    }
+
+    private func exportDiagnostics(_ scope: DiagnosticScope) {
+        let rows = diagnostics.snapshot(scope)
+        let panel = NSSavePanel()
+        panel.nameFieldStringValue = "LightGrammar-diagnostics-" + Date().ISO8601Format().prefix(10) + ".jsonl"
+        let range: String
+        switch scope {
+        case .operation: range = "선택한 작업"
+        case .day: range = "최근 24시간"
+        case .all: range = "전체 보관 기간"
+        }
+        panel.message = range + " · " + String(rows.count) + "건. 시각·버전·오류 코드·시도 정보를 저장합니다."
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do { try DiagnosticExport.data(rows).write(to: url, options: .atomic) }
+        catch {
+            let alert = NSAlert()
+            alert.messageText = "선택한 위치에 파일을 저장할 수 없습니다. 다른 위치를 선택하세요."
+            alert.runModal()
+        }
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        if defaults.integer(forKey: "diagnosticSessionPID") == Int(ProcessInfo.processInfo.processIdentifier) {
+            defaults.set(false, forKey: "diagnosticSessionOpen")
+        }
     }
 
     @objc func pause(_ item: NSMenuItem) {

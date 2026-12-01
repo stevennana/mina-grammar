@@ -1,7 +1,10 @@
 import Foundation
 
 /// An editor-owned snapshot. The adapter controls identity, geometry and replacement.
+public enum ApplyResult: Equatable { case success, changed, permission, writeFailed, uncertain }
+
 public protocol EditorTarget {
+    var diagnosticEditor: DiagnosticEditor { get }
     var sourceAppID: String { get }
     var text: String { get }
     var selected: Bool { get }
@@ -9,7 +12,7 @@ public protocol EditorTarget {
     func matches(_ other: any EditorTarget) -> Bool
     func anchor(relativeRange: NSRange?) -> CGRect?
     var canApply: Bool { get }
-    func apply(_ replacement: String, excluding: Set<String>) -> Bool
+    func apply(_ replacement: String, excluding: Set<String>) -> ApplyResult
 }
 
 public protocol EditorAccess: AnyObject {

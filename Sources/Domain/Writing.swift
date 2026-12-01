@@ -1,6 +1,6 @@
 import Foundation
 
-public enum WritingMode: String, CaseIterable {
+public enum WritingMode: String, CaseIterable, Codable {
     case translate = "영어로"
     case correct = "교정"
     case refine = "다듬기"

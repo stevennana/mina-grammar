@@ -53,8 +53,9 @@ class AXTarget: EditorTarget {
         return self.init(sourceAppID: appID, element: element, document: text, selection: selection, range: range, text: candidate)
     }
 
+    var diagnosticEditor: DiagnosticEditor { .other }
     var canApply: Bool { false }
-    func apply(_ replacement: String, excluding: Set<String>) -> Bool { false }
+    func apply(_ replacement: String, excluding: Set<String>) -> ApplyResult { .writeFailed }
     public var selected: Bool { selection.length > 0 }
 
     public func matches(_ other: any EditorTarget) -> Bool {
