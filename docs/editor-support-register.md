@@ -32,9 +32,9 @@ Track evidence status (untested, conditional, passed, failed, or under review) s
 |---|---|
 | Replace or undo fails | Keep verified reads, suggestions, and copy. Show **C**. Hide Apply and leave Tab to the editor. |
 | Character geometry missing | Place the button at a visible field edge if target ownership is known. Close when visibility becomes uncertain. Mark available result actions. Keep geometry details in the register. |
-| No usable body | No inline UI or automatic request. The user can open Compose from the menu. Its result supports copy. |
+| No usable body | No inline UI or automatic request. Developer mode offers a separate manual Compose test. |
 | Unsafe surface within an otherwise usable app | Exclude just that surface before reading its body when metadata can distinguish it. Explain the reason in settings or on explicit invocation. |
-| No safe automatic path anywhere in the app | Proposed policy lists it under read-only compatibility exclusions. Stop observation, reads, requests, writes, and Tab capture. Independent Compose remains available for text the user enters manually. |
+| No safe automatic path anywhere in the app | Proposed policy lists it under read-only compatibility exclusions. Stop observation, reads, requests, writes, and Tab capture. Independent Compose in developer mode remains available for text the user enters manually. |
 
 To confirm a limitation, reproduce the failed goal, document alternatives, retain safe capabilities, and choose the smallest affected scope. An app-wide exclusion needs app-wide evidence, such as inability to distinguish protected inputs before reading. Scope the conclusion to the tested release and method. New APIs, versions, or adapter changes trigger review. Removing a restriction requires rerunning its original failure case and existing editor regressions.
 

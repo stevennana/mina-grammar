@@ -13,7 +13,7 @@ cd mina-grammar
 .build/MinaGrammar.app/Contents/MacOS/MinaGrammar
 ```
 
-The script packages the release executable in a menu bar app and verifies its signature. The default file name is `MinaGrammar.app`, and its display name is **Mina Grammar**. Launch with `--settings` to open Settings or `--compose` to open the manual composer. Quit the running instance before testing another build.
+The script packages the release executable in a menu bar app and verifies its signature. The default file name is `MinaGrammar.app`, and its display name is **Mina Grammar**. Launch with `--settings` to open Settings or `--dev-mode --compose` to open the manual composer. Quit the running instance before testing another build.
 
 ## Developer menu
 
@@ -23,7 +23,7 @@ Quit the running instance, then launch the executable with the per-launch flag:
 .build/MinaGrammar.app/Contents/MacOS/MinaGrammar --dev-mode
 ```
 
-**Aa → Check current sentence** manually probes the focused editor and opens a suggestion. If capture is unavailable, it opens Compose. The next ordinary launch restores the standard menu.
+**Aa → Check current sentence** manually probes the focused editor and opens a suggestion. If capture is unavailable, it reports the problem. **Compose…** opens the separate **Text to check** test window. Both commands require developer mode. The next ordinary launch restores the standard menu.
 
 ## Customize the app name
 

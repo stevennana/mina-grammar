@@ -1,6 +1,6 @@
 # Sentence badge and suggestion card lifecycle
 
-Applies to inline sessions and Compose. Switching to another app tests dismissal even when that destination has no editor adapter.
+Applies to inline sessions and the developer-only Compose command. Switching to another app tests dismissal even when that destination has no editor adapter.
 
 ## Session ownership
 

@@ -4,8 +4,8 @@
 
 1. Open the local-test DMG and drag the app to the **Applications** shortcut. Eject the image and launch the copy in Applications. To build the image yourself, follow the [developer guide](developer-guide.md).
 2. Click **Aa** in the menu bar. To try the app without a key, open **Settings → AI Connection**, choose **Local examples**, and save.
-3. Choose **Compose…**, enter `She have sent the report.`, and request a suggestion. Copy the example correction, `She has sent the report.` Compose works without Accessibility permission.
-4. For inline suggestions, go to **Settings → Editor → Request permission** and enable the installed app in the macOS Accessibility list. Manage per-app behavior in the App permissions table on this tab.
+3. For inline suggestions, go to **Settings → Editor → Request permission** and enable the installed app in the macOS Accessibility list. Manage per-app behavior in the App permissions table on this tab.
+4. In a TextEdit plain-text document, select `She have sent the report.` and click its inline badge. Choose **Correct** to see the example correction.
 
 Custom builds use the name chosen at build time. The current local DMG uses ad hoc signing. Gatekeeper may restrict a copy downloaded from the internet.
 
@@ -27,21 +27,21 @@ Settings → Editor lists running regular apps at launch and adds newly activate
 | Setting | Effect |
 |---|---|
 | Exclude | Skip automatic reads, suggestions, and insertion for the app. Clear it to restore its previous action choices. |
-| Copy | Offer Copy when an eligible field supplies a suggestion. New, unverified apps default to this option. A row in this table does not guarantee inline text access. Use Compose if a field does not expose its text. |
+| Copy | Offer Copy when an eligible field supplies a suggestion. New, unverified apps default to this option. A row in this table does not guarantee inline text access. The badge appears only on readable fields. |
 | Insert | Offer Apply and Tab only when both the user preference and the active field permit replacement. The checkbox is disabled for apps without a verified insertion adapter. TextEdit retains its existing Copy + Insert default. |
 
-Use **Save** to apply your changes or **Cancel** to discard them. Turning off the last action selects Exclude. The result card shows **C** for copy only, **P** for insert only, and no marker for both. Compose is independent of the foreground app and always offers copy.
+Use **Save** to apply your changes or **Cancel** to discard them. Turning off the last action selects Exclude. The result card shows **C** for copy only, **P** for insert only, and no marker for both.
 
 ## Write, copy, and apply
 
-- Pause after typing Korean to see **Translate**. An English error candidate offers **Correct**. Select grammatical English to **Refine** it. If no button appears, use **Aa → Compose…** and enter the text.
+- Pause after typing Korean to see **Translate**. An English error candidate offers **Correct**. Select grammatical English to **Refine** it.
 - Switch modes in the open card. Refine shows the source and proposal, with removed and added words marked. **No changes needed.** means that the provider returned the source unchanged.
 - In plain-text TextEdit documents, click **Apply** or press **Tab** to replace only the target sentence or selection. **⌘Z** undoes that edit. In verified Safari fields, click **Copy** and paste the result yourself.
 - Press **Esc** to dismiss it. Moving the caret or switching apps ends the previous session. Use **Aa → Pause** to suspend observation.
 
 ## Writing styles and diagnostics
 
-In **Settings → Style**, edit a profile's name and instruction and select the overall default. For example, use Customer support as the default and Business email for one app. Compose uses the overall default. Save your changes and check the style name on the next card.
+In **Settings → Style**, edit a profile's name and instruction and select the overall default. For example, use Customer support as the default and Business email for one app. Save your changes and check the style name on the next card.
 
 For an error, follow **Connection settings** or **Retry** in the card. To share diagnostic details, choose **Details… → Export this incident…**. After closing the card you can still use **Settings → Diagnostics** to export a single operation, the last 24 hours, or all retained events. The local limit is seven days and 3 MiB. Exports contain versions, times, error codes, and attempt/recovery information. Source text, suggestions, instructions, keys, server addresses, and document paths are excluded. Choose whether and where to share the saved file.
 

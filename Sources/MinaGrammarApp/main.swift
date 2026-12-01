@@ -9,6 +9,7 @@ import AIIntegration
 
 @MainActor final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
     let displayName = Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String ?? "Mina Grammar"
+    let developerMode = CommandLine.arguments.contains("--dev-mode")
     let overlay = Overlay()
     let editor: any EditorAccess
 
@@ -61,11 +62,11 @@ import AIIntegration
         status.button?.toolTip = interrupted ? displayName + " · The previous session may have ended unexpectedly. See Settings → Diagnostics." : displayName
         status.button?.setAccessibilityLabel(displayName + " writing menu")
         let menu = NSMenu()
-        if CommandLine.arguments.contains("--dev-mode") {
+        if developerMode {
             menu.addItem(withTitle: "Check current sentence", action: #selector(current), keyEquivalent: "").target = self
+            menu.addItem(withTitle: "Compose…", action: #selector(manual), keyEquivalent: "").target = self
         }
         for (title, action) in [
-            ("Compose…", #selector(manual)),
             ("Pause", #selector(pause(_:))), ("Settings…", #selector(settings)), ("Quit", #selector(quit))
         ] {
             if action == #selector(settings) { menu.addItem(.separator()) }
@@ -88,7 +89,7 @@ import AIIntegration
         }
         schedule()
         if CommandLine.arguments.contains("--settings") { DispatchQueue.main.async { self.settings() } }
-        else if CommandLine.arguments.contains("--compose") {
+        else if developerMode && CommandLine.arguments.contains("--compose") {
             DispatchQueue.main.async { self.manual() }
         }
     }
@@ -227,12 +228,29 @@ import AIIntegration
 
     func fallbackRect() -> CGRect { CGRect(origin: NSEvent.mouseLocation, size: CGSize(width: 1, height: 1)) }
 
+    private func unavailableSentence(_ detail: String) {
+        reset()
+        let alert = NSAlert()
+        alert.messageText = "No sentence available"
+        alert.informativeText = detail
+        alert.addButton(withTitle: "Close")
+        alert.runModal()
+    }
+
     @objc func current() {
-        guard !paused, suspended.isEmpty else { return }
-        guard let target = editor.capture(excluding: excluded) else { manual(); return }
+        guard developerMode, !paused, suspended.isEmpty else { return }
+        guard let target = editor.capture(excluding: excluded) else {
+            unavailableSentence(editor.hasPermission
+                ? "Place the cursor in a readable, non-excluded editor field and try again."
+                : "Allow Accessibility access under Settings → Editor.")
+            return
+        }
         reset()
         let actions = appPolicy.allowed(for: target.sourceAppID, writable: target.canApply)
-        guard actions.copy || actions.insert else { manual(); return }
+        guard actions.copy || actions.insert else {
+            unavailableSentence("The configured actions are unavailable for this field. Check Settings → Editor.")
+            return
+        }
         popup.track(target)
         let automatic = WritingMode.automatic(target.text)
         if automatic == .correct { issue = LocalGrammarChecker.issue(in: target.text) }
@@ -355,7 +373,7 @@ import AIIntegration
     }
 
     @objc func manual() {
-        guard !paused, suspended.isEmpty else { return }
+        guard developerMode, !paused, suspended.isEmpty else { return }
         reset()
         modal = true
         let field = NSTextField(string: "")
