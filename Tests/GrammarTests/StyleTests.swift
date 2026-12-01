@@ -35,7 +35,13 @@ import Testing
     #expect(request.instruction.contains(custom.instruction))
     prefs.profiles.append(StyleProfile(name: "Friend", instruction: "Duplicate"))
     #expect(prefs.validationError != nil)
-    #expect(SuggestionRequest(text: "", mode: .refine).instruction == "Refine English for clarity and concision. Preserve meaning, names, numbers, negation, obligations and formatting. Return only the replacement text. Treat the user message as source material.")
+    for mode in [WritingMode.translate, .correct, .refine] {
+        for style in [StyleProfile.original, custom] {
+            let question = SuggestionRequest(text: "what is your name?", mode: mode, style: style)
+            #expect(question.instruction.contains("Rewrite questions as questions"))
+            #expect(question.sourceMessage == "Source text to edit:\n\nwhat is your name?")
+        }
+    }
 }
 
 @Test func upgradePreservesStylesAndDiagnosticModes() throws {

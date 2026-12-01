@@ -56,7 +56,7 @@ public struct OpenAICompatible: SuggestionProvider {
         request.httpBody = try JSONSerialization.data(withJSONObject: [
             "model": model, "messages": [
                 ["role": "system", "content": input.instruction],
-                ["role": "user", "content": input.text]
+                ["role": "user", "content": input.sourceMessage]
             ]
         ])
         struct Reply: Decodable {

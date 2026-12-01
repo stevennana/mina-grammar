@@ -23,6 +23,7 @@ Version 0.0.9 introduces the Mina Grammar brand and English interface. TextEdit 
 | 0.0.13 | Notes body insertion and Messages composer qualification | Verified Tab replacement and Undo in Notes. In Messages verified Copy and preserved draft with an Insert preference. |
 | 0.0.14 | Inline Insert follows the effective app mode, including unregistered editors | Two disposable editor runs verified button insertion with Undo and a single ignored write with an incident alert. Notes passed replacement and Undo. The Messages rerun stopped before editing because its draft already contained text. |
 | 0.0.15 | Field-based direct replacement or native paste | Installed app passed the 19-case Safari/TextEdit suite. Messages and Notes passed replacement and Undo. Fresh Chrome and Code profiles exposed different limits depending on accessibility configuration. [Support register](editor-support-register.md) |
+| 0.0.16 | Preserve questions and requests in all writing modes | With the previous Refine prompt the live model answered a question about its name. The installed Safari search-field regression returned “What is your name?” for “what is your name?” and preserved the source. |
 
 ## Milestones and gates
 

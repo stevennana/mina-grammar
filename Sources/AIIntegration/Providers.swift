@@ -64,7 +64,7 @@ public struct Claude: SuggestionProvider {
         request.httpBody = try JSONSerialization.data(withJSONObject: [
             "model": model, "max_tokens": 2048,
             "system": input.instruction,
-            "messages": [["role": "user", "content": input.text]]
+            "messages": [["role": "user", "content": input.sourceMessage]]
         ])
         let data = try await send(request, configuration: configuration)
         struct Reply: Decodable {

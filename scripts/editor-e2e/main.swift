@@ -232,6 +232,18 @@ func run() throws {
         try app.copy(expected: result, from: w)
         try expect(try app.count("request") == 1, "Expected one live request")
         record("Safari textarea: configured provider response and copy")
+        let searchHTML = """
+        <title>Mina Grammar</title><input id="field" type="search" value="what is your name?">
+        <script>document.title = decodeURIComponent(location.pathname.split('/').pop());</script>
+        """
+        let search = try safari("search", html: searchHTML, directory: dir)
+        defer { search.close() }
+        try search.key(0, flags: .maskCommand)
+        try app.press("Refine", from: search)
+        _ = try until("Missing live Refine result", seconds: 25) { app.control("Copy") }
+        try app.copy(expected: "What is your name?", from: search)
+        try expect(search.field.flatMap { attr($0, kAXValueAttribute) as? String } == "what is your name?", "Refine changed the source")
+        record("Safari search: Refine returned the edited question via Copy")
         return
     }
     let app = try InstalledApp(bundle: bundle, directory: dir, arguments: ["-exampleDelayMS","1000","-exampleFailFirst","YES","-appPolicyModes","{}"])

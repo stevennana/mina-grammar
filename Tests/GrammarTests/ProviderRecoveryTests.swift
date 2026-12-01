@@ -28,18 +28,18 @@ private final class StubTransport: URLProtocol {
                 let messages = object?["messages"] as? [[String:String]]
                 let system = scenario == "style-claude" ? object?["system"] as? String : messages?.first?["content"]
                 #expect(system == expected.instruction)
-                #expect(messages?.last == ["role":"user", "content":expected.text])
+                #expect(messages?.last == ["role":"user", "content":expected.sourceMessage])
             } else if scenario == "compatible" {
                 #expect(request.httpMethod == "POST" && url.path == "/compatible/v1/chat/completions")
                 #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer fixture")
                 #expect(request.value(forHTTPHeaderField: "x-api-key") == nil)
                 let messages = object?["messages"] as? [[String:String]]
                 #expect(messages?.first?["role"] == "system")
-                #expect(messages?.last == ["role":"user","content":"She have sent the report."])
+                #expect(messages?.last == ["role":"user","content":"Source text to edit:\n\nShe have sent the report."])
                 #expect(object?["model"] as? String == "fixture-model")
             } else {
             #expect(Set(object?.keys.map { $0 } ?? []) == Set(["model", "max_tokens", "system", "messages"]))
-            #expect(object?["messages"] as? [[String: String]] == [["role": "user", "content": "She have sent the report."]])
+            #expect(object?["messages"] as? [[String: String]] == [["role": "user", "content": "Source text to edit:\n\nShe have sent the report."]])
             #expect(request.value(forHTTPHeaderField: "x-api-key") == "fixture")
             }
         }
@@ -143,7 +143,10 @@ func liveOpenRouterModelsAndCorrection() async throws {
     let ids = try await OpenAICompatible.models(baseURL: base, key: key)
     #expect(ids.contains(model))
     print("OpenRouter catalog count:", ids.count, "configured model listed:", ids.contains(model))
-    let result = try await OpenAICompatible(baseURL: base, model: model, key: key).suggest("She have sent the report.", mode: .correct)
+    let provider = try OpenAICompatible(baseURL: base, model: model, key: key)
+    let question = try await provider.suggest("what is your name?", mode: .refine)
+    #expect(question == "What is your name?")
+    let result = try await provider.suggest("She have sent the report.", mode: .correct)
     #expect(result.trimmingCharacters(in: .whitespacesAndNewlines) == "She has sent the report.")
 }
 

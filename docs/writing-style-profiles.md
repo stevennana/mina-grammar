@@ -12,7 +12,7 @@ Settings → Style stores named instructions. Choose a default and override it p
 | Business email | Please send the screenshot so I can review the issue. |
 | Friend | Can you send me the screenshot so I can take a look? |
 
-Judge meaning and tone rather than matching a fixed translation. Starter instructions request a courteous next step, concise business language, or casual conversational English. Users may write instructions in their own language. Original preserves the instruction of the earlier app version.
+Judge meaning and tone rather than matching a fixed translation. Starter instructions request a courteous next step, concise business language, or casual conversational English. Users may write instructions in their own language. Original adds no tone override. All modes receive labeled source text and preserve questions and requests when editing them.
 
 - **Profiles.** Create, duplicate, rename, edit, or delete a profile. For example, duplicate Customer support, name it Technical support, and ask for one clear troubleshooting step at a time.
 - **Default.** Editing a profile and choosing the overall default are independent actions.
@@ -41,7 +41,7 @@ Deleting an assigned profile shows the affected default and apps. On Save, fall 
 
 ## Implementation and acceptance
 
-Test inheritance, overrides, unknown apps, renaming, deletion, old settings, save/cancel, and relaunch. Original must produce the same system instruction for each mode as before profiles. Use mock transports to verify equivalent instructions for both providers and a distinct user message. Neither app IDs nor unrelated instructions belong in requests.
+Test inheritance, overrides, unknown apps, renaming, deletion, old settings, save/cancel, and relaunch. Original must use the mode instruction without a custom tone. Use mock transports to verify equivalent instructions for both providers and a distinct user message. Neither app IDs nor unrelated instructions belong in requests.
 
 Test the installed settings UI with a Customer support default and a TextEdit Business email override. Compare Compose and TextEdit, then return TextEdit to inheritance. Compare support and friend styles on the same live input. Verify meaning, edit range, undo, and behavior after settings changes during a request.
 
