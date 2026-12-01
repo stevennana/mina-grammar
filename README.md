@@ -33,6 +33,8 @@ LIGHT_GRAMMAR_LIVE_TEST=1 swift test --disable-xctest --filter liveProvider
 ## 프로젝트 문서
 
 - [개발 설계서](docs/development-design.md)
+- [현재 기준과 다음 개발 대상](docs/development-roadmap.md#현재-기준과-다음-개발-대상)
+- [팝업 수명주기 설계](docs/popup-lifecycle.md)
 - [단계별 개발 목표와 테스트 계획](docs/development-roadmap.md)
 
 레이어별 구현은 `Sources/`, 테스트는 `Tests/`에서 관리합니다. 현재 번들은 로컬 개발용 서명을 사용합니다. 정식 배포는 [로드맵 6단계](docs/development-roadmap.md)에 따릅니다.
