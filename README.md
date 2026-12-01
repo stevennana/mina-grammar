@@ -44,6 +44,8 @@ LIGHT_GRAMMAR_LIVE_TEST=1 swift test --disable-xctest --filter liveProvider
 
 ## 프로젝트 문서
 
+- [문체 지시문과 앱별 기본값 설계](docs/writing-style-profiles.md)
+
 - [개발 설계서](docs/development-design.md)
 - [현재 기준과 다음 개발 대상](docs/development-roadmap.md#현재-기준과-다음-개발-대상)
 - [팝업 수명주기 설계](docs/popup-lifecycle.md)
