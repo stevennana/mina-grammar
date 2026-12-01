@@ -1,0 +1,43 @@
+import Testing
+import Foundation
+import Application
+import Domain
+import AIIntegration
+
+@Test func utf16Selection() throws {
+    let source = "🙂 Hello. 동일한 문장. 동일한 문장."
+    let expected = (source as NSString).range(of: "동일한 문장.", options: .backwards)
+    #expect(Sentence.range(in: source, selection: expected) == expected)
+    #expect(Sentence.range(in: source, selection: NSRange(location: expected.location + 2, length: 0)) == expected)
+    #expect(Sentence.range(in: source, selection: NSRange(location: NSNotFound, length: 0)) == nil)
+    #expect(WritingMode.automatic("PR 리뷰 부탁합니다") == .translate)
+}
+
+@Test func endpointValidation() throws {
+    for url in ["http://localhost", "https://user@example.com", "https://example.com?token=x"] {
+        #expect(throws: ProviderFailure.self) { try Claude(model: "model", key: "example", baseURL: url) }
+    }
+    #expect(try Claude.fromEnvironment([:]) == nil)
+}
+
+@Test @MainActor func replacedRequestCannotPublish() async {
+    let session = SuggestionSession()
+    await withCheckedContinuation { continuation in
+        session.start("She have sent the report.", mode: .correct, provider: Examples()) { _ in Issue.record("Obsolete response") }
+        session.start("금요일까지 초안 공유해 주실 수 있을까요?", mode: .translate, provider: Examples()) {
+            #expect((try? $0.get()) == "Could you share the draft by Friday?")
+            continuation.resume()
+        }
+    }
+}
+
+@Test(.enabled(if: ProcessInfo.processInfo.environment["LIGHT_GRAMMAR_LIVE_TEST"] == "1"))
+func liveProvider() async throws {
+    let provider = try #require(try Claude.fromEnvironment())
+    let corrected = try await provider.suggest("She have sent the report.", mode: .correct)
+    #expect(corrected.trimmingCharacters(in: .whitespacesAndNewlines) == "She has sent the report.")
+    let translation = try await provider.suggest("금요일까지 초안 공유해 주실 수 있을까요?", mode: .translate)
+    #expect(translation.localizedCaseInsensitiveContains("Friday") && translation.localizedCaseInsensitiveContains("draft"))
+    let refined = try await provider.suggest("I just wanted to ask if you could send the draft by Friday.", mode: .refine)
+    #expect(refined.localizedCaseInsensitiveContains("draft") && refined.localizedCaseInsensitiveContains("Friday"))
+}
