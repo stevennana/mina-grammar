@@ -1,3 +1,4 @@
+import Carbon.HIToolbox
 import AppKit
 import SwiftUI
 import Domain
@@ -9,7 +10,15 @@ private final class OverlayContent<Content: View>: NSHostingView<Content> {
 
 private final class SuggestionPanel: NSPanel {
     var keyboardNavigation = false
+    var acceptTab: (() -> Bool)?
     override var canBecomeKey: Bool { keyboardNavigation }
+
+    override func sendEvent(_ event: NSEvent) {
+        if event.type == .keyDown, event.keyCode == UInt16(kVK_Tab), !event.isARepeat,
+           event.modifierFlags.intersection([.shift, .control, .option, .command, .function]).isEmpty,
+           acceptTab?() == true { return }
+        super.sendEvent(event)
+    }
 }
 
 @MainActor public final class Overlay {
@@ -27,6 +36,7 @@ private final class SuggestionPanel: NSPanel {
     public func enableKeyboardNavigation() { panel.keyboardNavigation = true }
 
     public func hide() {
+        panel.acceptTab = nil
         panel.orderOut(nil)
         panel.keyboardNavigation = false
         panel.contentView = nil
@@ -38,8 +48,9 @@ private final class SuggestionPanel: NSPanel {
 
     public func card(source: String, mode: WritingMode, styleName: String, at rect: CGRect, output: String?, failure: SuggestionFailure?,
                      settingsHint: String, configure: (() -> Void)?,
-                     copy: @escaping () -> Void, apply: (() -> Void)?, close: @escaping () -> Void,
+                     copy: @escaping () -> Void, apply: (() -> Bool)?, editorTabAvailable: Bool, close: @escaping () -> Void,
                      request: @escaping (WritingMode) -> Void) {
+        panel.acceptTab = apply
         show(VStack(alignment: .leading, spacing: 10) {
             HStack {
                 Picker("작업", selection: Binding(get: { mode }, set: { request($0) })) {
@@ -66,7 +77,12 @@ private final class SuggestionPanel: NSPanel {
                     }.frame(maxHeight: 160)
                     HStack {
                         Button("복사", action: copy)
-                        if let apply { Button("적용", action: apply).keyboardShortcut(.return, modifiers: [.command]) }
+                        if let apply {
+                            Button(editorTabAvailable || panel.keyboardNavigation ? "적용 ⇥" : "적용") { _ = apply() }
+                                .accessibilityLabel("적용")
+                                .help(editorTabAvailable || panel.keyboardNavigation ? "Tab 키로 현재 문장에 적용" : "현재 문장에 적용")
+                                .keyboardShortcut(.return, modifiers: [.command])
+                        }
                     }
                 }
             } else if let failure {

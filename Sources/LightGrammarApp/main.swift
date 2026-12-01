@@ -22,6 +22,7 @@ import AIIntegration
     var timer: Timer?
     let popup = PopupSession()
     let dismissal = CardDismissal()
+    let editorTab = EditorTabShortcut()
     let editorDismissal = EditorDismissal()
     var tracked: (any EditorTarget)? { popup.target }
     var suspended = Set<String>()
@@ -102,6 +103,7 @@ import AIIntegration
     func reset() {
         popup.track(nil)
         session.cancel()
+        editorTab.disarm()
         editorDismissal.stop()
         dismissal.stop()
         overlay.hide()
@@ -187,6 +189,7 @@ import AIIntegration
         }
         let owner = tracked
         let style = snapshot ?? styles.load().resolve(appID: owner?.sourceAppID)
+        editorTab.disarm()
         let ticket = popup.request()
         lastRect = rect
         func valid() -> Bool {
@@ -205,16 +208,18 @@ import AIIntegration
         func show(_ output: String?, _ failure: SuggestionFailure?) {
             guard valid() else { return }
             if output != nil || failure != nil { popup.finish(ticket, success: output != nil) }
-            var apply: (() -> Void)?
-            if let owner, let output, owner.canApply {
+            var apply: (() -> Bool)?
+            if let owner, let output, output != source, owner.canApply {
                 apply = { [weak self] in
-                    guard let self, valid(), self.popup.beginApply(ticket) else { return }
+                    guard let self, valid(), self.popup.beginApply(ticket) else { return false }
                     let success = owner.apply(output, excluding: self.excluded)
                     self.editor.stop()
                     self.dismissCard(at: self.editor.capture(excluding: self.excluded))
                     if !success { NSSound.beep() }
+                    return true
                 }
             }
+            let editorTabAvailable = apply.map { editorTab.arm(accept: $0) } ?? false
             overlay.card(source: source, mode: mode, styleName: style.name, at: lastRect ?? rect, output: output, failure: failure,
                          settingsHint: "설정의 AI 연결에서 인증 방식과 모델을 확인하세요.", configure: { [weak self] in
                              if valid() { self?.settings() }
@@ -224,7 +229,7 @@ import AIIntegration
                     NSPasteboard.general.setString(output, forType: .string)
                     close()
                 }
-            }, apply: apply, close: close, request: { [weak self] next in
+            }, apply: apply, editorTabAvailable: editorTabAvailable, close: close, request: { [weak self] next in
                 guard let self, valid() else { return }
                 if case .retry(let date) = failure?.recovery, let date, Date() < date { return }
                 self.begin(source: source, mode: next, rect: self.lastRect ?? rect, snapshot: style)
