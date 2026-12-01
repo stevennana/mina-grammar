@@ -1,4 +1,5 @@
 import Application
+import Domain
 @testable import AIIntegration
 import Foundation
 import Testing
@@ -13,7 +14,7 @@ private final class StubTransport: URLProtocol {
             client?.urlProtocol(self, didFailWithError: URLError(scenario == "offline" ? .notConnectedToInternet : .timedOut))
             return
         }
-        if scenario == "contract" || scenario == "compatible" {
+        if ["contract", "compatible", "style-claude", "style-compatible"].contains(scenario) {
             var data = request.httpBody
             if data == nil, let stream = request.httpBodyStream {
                 stream.open()
@@ -21,7 +22,13 @@ private final class StubTransport: URLProtocol {
                 data = try? JSONSerialization.data(withJSONObject: JSONSerialization.jsonObject(with: stream))
             }
             let object = data.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
-            if scenario == "compatible" {
+            if scenario.hasPrefix("style-") {
+                let expected = SuggestionRequest(text: "Sentence.", mode: .refine, style: StyleProfile(name: "Custom", instruction: "Use short sentences."))
+                let messages = object?["messages"] as? [[String:String]]
+                let system = scenario == "style-claude" ? object?["system"] as? String : messages?.first?["content"]
+                #expect(system == expected.instruction)
+                #expect(messages?.last == ["role":"user", "content":expected.text])
+            } else if scenario == "compatible" {
                 #expect(request.httpMethod == "POST" && url.path == "/compatible/v1/chat/completions")
                 #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer fixture")
                 #expect(request.value(forHTTPHeaderField: "x-api-key") == nil)
@@ -40,9 +47,9 @@ private final class StubTransport: URLProtocol {
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
         let body: String
         switch scenario {
-        case "compatible": body = #"{"choices":[{"finish_reason":"stop","message":{"content":"She has sent the report."}}]}"#
+        case "compatible", "style-compatible": body = #"{"choices":[{"finish_reason":"stop","message":{"content":"She has sent the report."}}]}"#
         case "length": body = #"{"choices":[{"finish_reason":"length","message":{"content":"Partial"}}]}"#
-        case "contract": body = #"{"stop_reason":"end_turn","content":[{"type":"text","text":"She has sent the report."}]}"#
+        case "contract", "style-claude": body = #"{"stop_reason":"end_turn","content":[{"type":"text","text":"She has sent the report."}]}"#
         case "truncated": body = #"{"stop_reason":"max_tokens","content":[{"type":"text","text":"Partial"}]}"#
         default: body = "{}"
         }
@@ -130,4 +137,15 @@ func liveOpenRouterModelsAndCorrection() async throws {
     print("OpenRouter catalog count:", ids.count, "configured model listed:", ids.contains(model))
     let result = try await OpenAICompatible(baseURL: base, model: model, key: key).suggest("She have sent the report.", mode: .correct)
     #expect(result.trimmingCharacters(in: .whitespacesAndNewlines) == "She has sent the report.")
+}
+
+@Test func bothProvidersReceiveResolvedInstruction() async throws {
+    let claude = try Claude(model: "fixture", key: "fixture", baseURL: "https://fixture.invalid/style-claude")
+    let compatible = try OpenAICompatible(baseURL: "https://fixture.invalid/style-compatible", model: "fixture", key: "fixture")
+    claude.configuration.protocolClasses = [StubTransport.self]
+    compatible.configuration.protocolClasses = [StubTransport.self]
+    let request = SuggestionRequest(text: "Sentence.", mode: .refine, style: StyleProfile(name: "Custom", instruction: "Use short sentences."))
+    for provider: any SuggestionProvider in [claude as any SuggestionProvider, compatible] {
+        _ = try await provider.suggest(request)
+    }
 }

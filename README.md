@@ -2,9 +2,9 @@
 
 macOS 편집기에서 문장 옆 버튼을 눌러 한국어를 영어로 번역하거나 영어를 교정·다듬는 메뉴 막대 앱입니다. AI 공급자는 교체할 수 있으며 Anthropic Messages와 OpenAI 호환 Chat Completions를 지원합니다.
 
-## 0.0.3 로컬 테스트용 DMG
+## 0.0.4 로컬 테스트용 DMG
 
-`./scripts/package-dmg.sh --local`을 실행하면 `.build/releases/LightGrammar-0.0.3.dmg`와 SHA-256 파일이 생성됩니다. DMG에서 LightGrammar를 Applications로 복사한 뒤 이미지를 추출하고 앱을 실행합니다. 이 버전은 Apple Silicon에서 검증한 로컬 서명 빌드이며 Apple 공증은 후속 릴리스에서 진행합니다.
+`./scripts/package-dmg.sh --local`을 실행하면 `.build/releases/LightGrammar-0.0.4.dmg`와 SHA-256 파일이 생성됩니다. DMG에서 LightGrammar를 Applications로 복사한 뒤 이미지를 추출하고 앱을 실행합니다. 이 버전은 Apple Silicon에서 검증한 로컬 서명 빌드이며 Apple 공증은 후속 릴리스에서 진행합니다.
 
 ## 개발 빌드 실행
 
@@ -29,6 +29,10 @@ Swift 6 도구와 macOS 13 이상을 대상으로 합니다. 이 개발 빌드�
 4. TextEdit에서 범위 쓰기를 지원하면 **적용**이 표시됩니다. 다른 편집기에서는 결과를 **복사**해 사용할 수 있습니다. TextEdit 일반 텍스트에서 직접 적용, 줄바꿈 보존, 한 번의 실행 취소를 확인했습니다. 이번 버전의 편집기 지원 범위는 TextEdit 일반 텍스트이며, 다른 편집기는 후속 요청에 따라 추가합니다.
 
 키가 없는 기본 실행은 로컬 고정 예제를 사용합니다. **직접 입력…**에 `She have sent the report.` 또는 `금요일까지 초안 공유해 주실 수 있을까요?`를 입력해 볼 수 있습니다.
+
+## 문체 프로필
+
+**Aa → 설정 → 문체**에서 고객 지원·업무 메일·친구 문체를 선택하거나 새 지시문을 작성합니다. 전체 기본을 고른 뒤 **앱별 문체 추가…**로 특정 앱에 다른 문체를 지정하고 저장합니다. 직접 입력은 전체 기본을 사용합니다. 추천 카드에 실제 적용된 문체가 표시됩니다. 처음 설치하거나 이전 버전에서 업데이트하면 기존 문체를 사용합니다.
 
 ## 테스트
 

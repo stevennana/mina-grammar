@@ -10,6 +10,7 @@ private func attribute(_ element: AXUIElement, _ name: String) -> CFTypeRef? {
 }
 
 class AXTarget: EditorTarget {
+    let sourceAppID: String
     let element: AXUIElement
     let window: AXUIElement?
     let documentID: String?
@@ -17,7 +18,7 @@ class AXTarget: EditorTarget {
     let selection: CFRange
     let range: NSRange
     public let text: String
-    required init(element: AXUIElement, document: String, selection: CFRange, range: NSRange, text: String) {
+    required init(sourceAppID: String, element: AXUIElement, document: String, selection: CFRange, range: NSRange, text: String) {
         if let raw = attribute(element, kAXWindowAttribute), CFGetTypeID(raw) == AXUIElementGetTypeID() {
             let window = raw as! AXUIElement
             self.window = window
@@ -26,6 +27,7 @@ class AXTarget: EditorTarget {
             window = nil
             documentID = nil
         }
+        self.sourceAppID = sourceAppID
         self.element = element
         self.document = document
         self.selection = selection
@@ -33,7 +35,7 @@ class AXTarget: EditorTarget {
         self.text = text
     }
 
-    class func capture(from root: AXUIElement) -> AXTarget? {
+    class func capture(from root: AXUIElement, appID: String) -> AXTarget? {
         guard let raw = attribute(root, kAXFocusedUIElementAttribute), CFGetTypeID(raw) == AXUIElementGetTypeID() else { return nil }
         let element = raw as! AXUIElement
         if let window = attribute(element, kAXWindowAttribute), CFGetTypeID(window) == AXUIElementGetTypeID(),
@@ -48,7 +50,7 @@ class AXTarget: EditorTarget {
               let range = Sentence.range(in: text, selection: NSRange(location: selection.location, length: selection.length)) else { return nil }
         let candidate = (text as NSString).substring(with: range)
         guard !candidate.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
-        return self.init(element: element, document: text, selection: selection, range: range, text: candidate)
+        return self.init(sourceAppID: appID, element: element, document: text, selection: selection, range: range, text: candidate)
     }
 
     var canApply: Bool { false }
@@ -113,7 +115,7 @@ enum AXEditor {
         let root = AXUIElementCreateApplication(app.processIdentifier)
         AXUIElementSetMessagingTimeout(root, 0.15)
         let adapter = targets[id] ?? AXTarget.self
-        return adapter.capture(from: root)
+        return adapter.capture(from: root, appID: id)
     }
 
 }

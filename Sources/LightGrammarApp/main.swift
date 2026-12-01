@@ -12,6 +12,7 @@ import AIIntegration
     let editor: any EditorAccess
 
     init(editor: any EditorAccess) { self.editor = editor }
+    let styles: any StylePreferencesStore = LocalStyleStore()
     let session = SuggestionSession()
     let defaults = UserDefaults.standard
     lazy var exampleProvider = Examples(delayMilliseconds: defaults.integer(forKey: "exampleDelayMS"),
@@ -180,11 +181,12 @@ import AIIntegration
         begin(source: target.text, mode: mode, rect: rect)
     }
 
-    func begin(source: String, mode: WritingMode, rect: CGRect) {
+    func begin(source: String, mode: WritingMode, rect: CGRect, snapshot: StyleProfile? = nil) {
         if let target = tracked {
             guard let now = editor.capture(excluding: excluded), target.matches(now) else { reset(); return }
         }
         let owner = tracked
+        let style = snapshot ?? styles.load().resolve(appID: owner?.sourceAppID)
         let ticket = popup.request()
         lastRect = rect
         func valid() -> Bool {
@@ -213,7 +215,7 @@ import AIIntegration
                     if !success { NSSound.beep() }
                 }
             }
-            overlay.card(source: source, mode: mode, at: lastRect ?? rect, output: output, failure: failure,
+            overlay.card(source: source, mode: mode, styleName: style.name, at: lastRect ?? rect, output: output, failure: failure,
                          settingsHint: "설정의 AI 연결에서 인증 방식과 모델을 확인하세요.", configure: { [weak self] in
                              if valid() { self?.settings() }
                          }, copy: {
@@ -225,7 +227,7 @@ import AIIntegration
             }, apply: apply, close: close, request: { [weak self] next in
                 guard let self, valid() else { return }
                 if case .retry(let date) = failure?.recovery, let date, Date() < date { return }
-                self.begin(source: source, mode: next, rect: self.lastRect ?? rect)
+                self.begin(source: source, mode: next, rect: self.lastRect ?? rect, snapshot: style)
             })
         }
         session.cancel()
@@ -250,7 +252,7 @@ import AIIntegration
                 } else { provider = Examples() }
             }
         } catch { show(nil, (error as? SuggestionFailure) ?? .invalidReply); return }
-        session.start(source, mode: mode, provider: provider) { result in
+        session.start(source, mode: mode, style: style, provider: provider) { result in
             switch result {
             case .success(let output): show(output, nil)
             case .failure(let error): show(nil, (error as? SuggestionFailure) ?? .invalidReply)
@@ -295,22 +297,25 @@ import AIIntegration
             window.makeKeyAndOrderFront(nil)
             return
         }
-        let initial = ConnectionPreferences(
+        var initial = ConnectionPreferences(
             mode: .init(rawValue: defaults.string(forKey: "provider") ?? "") ?? .automatic,
             baseURL: defaults.string(forKey: "openAIBaseURL") ?? ProcessInfo.processInfo.environment["LLM_BASE"] ?? "https://api.openai.com/v1",
             openAIModel: defaults.string(forKey: "openAIModel") ?? ProcessInfo.processInfo.environment["MODEL"] ?? "",
             claudeModel: defaults.string(forKey: "model") ?? "", excluded: excluded)
-        let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 520, height: 380),
+        initial.styles = styles.load()
+        let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 568, height: 560),
                               styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
         window.delegate = self
         window.title = "Light Grammar 설정"
         window.isReleasedWhenClosed = false
-        window.contentView = NSHostingView(rootView: SettingsView(initial: initial, permission: { request in
+        window.contentView = NSHostingView(rootView: SettingsView(initial: initial, chooseApp: AppSelection.choose, appName: AppSelection.name, permission: { request in
             request ? AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary) : AXIsProcessTrusted()
         }, models: { url, entered in
             guard let key = entered.isEmpty ? try self.openAIKey(url) : entered else { throw SuggestionFailure.configuration }
             return try await OpenAICompatible.models(baseURL: url, key: key)
-        }, save: saveSettings, close: { [weak window] in window?.close() }))
+        }, save: { draft, key in
+            self.saveSettings(draft, key: key, initial: initial)
+        }, close: { [weak window] in window?.close() }))
         window.center()
         settingsWindow = window
         NSApp.activate(ignoringOtherApps: true)
@@ -329,10 +334,12 @@ import AIIntegration
         "LightGrammar.OpenAI." + (try OpenAICompatible.endpoint(for: url)).absoluteString
     }
 
-    private func saveSettings(_ draft: ConnectionPreferences, key: String) -> String? {
+    private func saveSettings(_ draft: ConnectionPreferences, key: String, initial: ConnectionPreferences) -> String? {
+        if let error = draft.styles.validationError { return error }
         let trim = CharacterSet.whitespacesAndNewlines
         let url = draft.baseURL.trimmingCharacters(in: trim)
-        if draft.mode == .openai || draft.mode == .keychain {
+        let connectionChanged = draft.mode != initial.mode || draft.baseURL != initial.baseURL || draft.openAIModel != initial.openAIModel || draft.claudeModel != initial.claudeModel || !key.isEmpty
+        if connectionChanged && (draft.mode == .openai || draft.mode == .keychain) {
             let openAI = draft.mode == .openai
             let model = (openAI ? draft.openAIModel : draft.claudeModel).trimmingCharacters(in: trim)
             guard !model.isEmpty else { return "모델 ID를 입력하세요." }
@@ -349,6 +356,7 @@ import AIIntegration
             defaults.set(model, forKey: openAI ? "openAIModel" : "model")
             if openAI { defaults.set(url, forKey: "openAIBaseURL") }
         }
+        do { try styles.save(draft.styles) } catch { return "문체 설정을 저장할 수 없습니다." }
         defaults.set(draft.mode.rawValue, forKey: "provider")
         defaults.set(draft.excluded.sorted(), forKey: "excluded")
         reset()

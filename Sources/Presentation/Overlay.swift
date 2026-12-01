@@ -36,7 +36,7 @@ private final class SuggestionPanel: NSPanel {
         show(Button(mode.rawValue, action: click).accessibilityHint("현재 문장의 AI 제안 보기").controlSize(.small).padding(3), at: rect)
     }
 
-    public func card(source: String, mode: WritingMode, at rect: CGRect, output: String?, failure: SuggestionFailure?,
+    public func card(source: String, mode: WritingMode, styleName: String, at rect: CGRect, output: String?, failure: SuggestionFailure?,
                      settingsHint: String, configure: (() -> Void)?,
                      copy: @escaping () -> Void, apply: (() -> Void)?, close: @escaping () -> Void,
                      request: @escaping (WritingMode) -> Void) {
@@ -50,6 +50,7 @@ private final class SuggestionPanel: NSPanel {
                 Spacer()
                 Button("닫기", action: close).keyboardShortcut(.cancelAction)
             }
+            Text("문체 · " + styleName).font(.caption).foregroundStyle(.secondary)
             if let output {
                 if output == source { Text("수정할 부분이 없습니다.") }
                 else {

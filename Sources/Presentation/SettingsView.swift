@@ -1,3 +1,4 @@
+import Domain
 import Application
 import AppKit
 import SwiftUI
@@ -19,6 +20,7 @@ public struct ConnectionPreferences {
     public var baseURL: String
     public var openAIModel: String
     public var claudeModel: String
+    public var styles = StylePreferences()
     public var excluded: Set<String>
     public init(mode: Mode, baseURL: String, openAIModel: String, claudeModel: String, excluded: Set<String>) {
         self.mode = mode; self.baseURL = baseURL; self.openAIModel = openAIModel
@@ -36,14 +38,18 @@ public struct SettingsView: View {
     @State private var pickingModel = false
     @State private var search = ""
     private let models: (String, String) async throws -> [String]
+    private let chooseApp: () -> String?
+    private let appName: (String) -> String
     private let permission: (Bool) -> Bool
     private let save: (ConnectionPreferences, String) -> String?
     private let close: () -> Void
-    public init(initial: ConnectionPreferences, permission: @escaping (Bool) -> Bool,
+    public init(initial: ConnectionPreferences, chooseApp: @escaping () -> String?, appName: @escaping (String) -> String, permission: @escaping (Bool) -> Bool,
                 models: @escaping (String, String) async throws -> [String],
                 save: @escaping (ConnectionPreferences, String) -> String?, close: @escaping () -> Void) {
         _draft = State(initialValue: initial)
         _trusted = State(initialValue: permission(false))
+        self.chooseApp = chooseApp
+        self.appName = appName
         self.models = models
         self.permission = permission; self.save = save; self.close = close
     }
@@ -86,6 +92,7 @@ public struct SettingsView: View {
                         Text("터미널에서 실행하면 ANTHROPIC_API_KEY와 ANTHROPIC_BASE_URL을 읽습니다.").foregroundStyle(.secondary)
                     }
                 }.formStyle(.grouped).tabItem { Label("AI 연결", systemImage: "network") }
+                StyleSettings(styles: $draft.styles, chooseApp: chooseApp, appName: appName).tabItem { Label("문체", systemImage: "text.quote") }
                 Form {
                     HStack {
                         Text("손쉬운 사용")
@@ -98,10 +105,7 @@ public struct SettingsView: View {
                             HStack { Text(id); Spacer(); Button("제거") { draft.excluded.remove(id) } }
                         }
                         Button("앱 추가…") {
-                            let panel = NSOpenPanel()
-                            panel.allowedContentTypes = [.applicationBundle]
-                            panel.directoryURL = URL(fileURLWithPath: "/Applications")
-                            if panel.runModal() == .OK, let url = panel.url, let id = Bundle(url: url)?.bundleIdentifier {
+                            if let id = chooseApp() {
                                 draft.excluded.insert(id)
                             }
                         }

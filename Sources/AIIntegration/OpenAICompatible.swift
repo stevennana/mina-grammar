@@ -48,15 +48,15 @@ public struct OpenAICompatible: SuggestionProvider {
         self.key = key
     }
 
-    public func suggest(_ text: String, mode: WritingMode) async throws -> String {
+    public func suggest(_ input: SuggestionRequest) async throws -> String {
         var request = URLRequest(url: endpoint, timeoutInterval: 20)
         request.httpMethod = "POST"
         request.setValue("Bearer " + key, forHTTPHeaderField: "Authorization")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = try JSONSerialization.data(withJSONObject: [
             "model": model, "messages": [
-                ["role": "system", "content": writingInstruction(mode)],
-                ["role": "user", "content": text]
+                ["role": "system", "content": input.instruction],
+                ["role": "user", "content": input.text]
             ]
         ])
         struct Reply: Decodable {

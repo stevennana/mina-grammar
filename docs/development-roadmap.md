@@ -4,7 +4,7 @@
 
 ## 현재 기준과 다음 개발 대상
 
-신규 기능 설계안은 [문체 지시문과 앱별 기본값](writing-style-profiles.md)이다. 구현 시 문체 결정 계약, 공급자 연결, 설정·TextEdit UI 순서로 검증한다.
+0.0.4에서 [문체 지시문과 앱별 기본값](writing-style-profiles.md)을 구현하고 설정·TextEdit UI를 검증했다.
 
 2026-12-01 기준. 팝업 수명주기의 기준 빌드는 `8ebab98`, 5단계 검증 결과는 아래 표에 기록했다. 팝업 동작 기준은 [수명주기 설계](popup-lifecycle.md)다.
 

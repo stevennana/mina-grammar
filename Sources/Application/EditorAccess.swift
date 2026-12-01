@@ -2,6 +2,7 @@ import Foundation
 
 /// An editor-owned snapshot. The adapter controls identity, geometry and replacement.
 public protocol EditorTarget {
+    var sourceAppID: String { get }
     var text: String { get }
     var selected: Bool { get }
     var fieldFrame: CGRect? { get }
