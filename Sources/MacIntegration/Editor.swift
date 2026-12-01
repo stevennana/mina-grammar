@@ -142,7 +142,7 @@ class AXTarget: EditorTarget {
         return visible
     }
 
-    private func frame(of element: AXUIElement) -> CGRect? {
+    func frame(of element: AXUIElement) -> CGRect? {
         guard let position = attribute(element, kAXPositionAttribute), CFGetTypeID(position) == AXValueGetTypeID(),
               let size = attribute(element, kAXSizeAttribute), CFGetTypeID(size) == AXValueGetTypeID(),
               let primary = NSScreen.screens.first else { return nil }

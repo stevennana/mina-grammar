@@ -23,6 +23,17 @@ func slackComposer(bundle: URL, directory: URL) throws {
     let window = FixtureWindow(app: slack, field: field)
     try window.key(124, flags: .maskCommand)
     try window.key(123, flags: [.maskCommand, .maskShift])
+    _ = try until("Missing positioned Slack badge") { app.control("Refine") }
+    guard let run = find(field, { attr($0, kAXRoleAttribute) as? String == kAXStaticTextRole && attr($0, kAXValueAttribute) as? String == source }),
+          let position = attr(run, kAXPositionAttribute), let size = attr(run, kAXSizeAttribute),
+          let badge = app.panel else { throw TestFailure("Missing Slack text or badge bounds") }
+    var origin = CGPoint.zero
+    var dimensions = CGSize.zero
+    try expect(AXValueGetValue(position as! AXValue, .cgPoint, &origin) && AXValueGetValue(size as! AXValue, .cgSize, &dimensions),
+               "Cannot read Slack text bounds")
+    try expect(abs(badge.minX - origin.x - dimensions.width) <= 6 && abs(badge.minY - origin.y - dimensions.height) <= 8,
+               "Badge is not adjacent to the rendered Slack sentence")
+    record("Slack: badge beside the rendered sentence")
     try app.press("Refine", from: window)
     _ = try until("No Slack suggestion") { app.control("Copy") }
     try expect(app.control("Insert") != nil && app.availableActionsMarker == nil, "Missing Slack Insert action")
