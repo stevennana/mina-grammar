@@ -1,0 +1,14 @@
+# macOS
+.DS_Store
+
+# Swift Package Manager and Xcode local state
+.build/
+.swiftpm/xcode/xcuserdata/
+DerivedData/
+xcuserdata/
+*.xcuserstate
+
+# Local credentials and overrides
+.env
+.env.*
+!.env.example
