@@ -2,7 +2,9 @@
 
 Mina Grammar is a macOS menu bar app for translating Korean into English, correcting English grammar, and refining wording. Click the button beside a sentence to request a suggestion from your configured AI provider. The app sends the target text and the writing instruction when you ask for a suggestion.
 
-**Version 0.0.16** · Local, ad hoc signed DMG · Installation tested on Apple Silicon with macOS 15.6.1
+**[Download Mina Grammar 0.0.16 for Apple Silicon](https://github.com/stevennana/mina-grammar/releases/download/v0.0.16/MinaGrammar-0.0.16.dmg)** · [Release notes and SHA-256 checksum](https://github.com/stevennana/mina-grammar/releases/tag/v0.0.16)
+
+Tested on macOS 15.6.1. The app is ad hoc signed and has no Apple notarization ticket.
 
 | Guide | What it covers |
 |---|---|
@@ -44,7 +46,7 @@ Open `.build/releases/MinaGrammar-0.0.16.dmg` and drag the app to Applications. 
 APP_NAME="Steven's Grammar" ./scripts/package-dmg.sh --local
 ```
 
-Developer ID signing, notarization, and public release remain separate milestones. See the [build and installation guide](docs/developer-guide.md).
+Developer ID signing and notarization are planned for a future release. See the [build and installation guide](docs/developer-guide.md).
 
 ## Design and development
 

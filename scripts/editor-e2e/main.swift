@@ -278,6 +278,12 @@ func run() throws {
             let span = (original as NSString).range(of: phrase, options: .backwards)
             let expected = (original as NSString).replacingCharacters(in: span, with: answer)
             _ = try until("Safari paste failed in " + kind) { attr(field,kAXValueAttribute) as? String == expected ? true : nil }
+            // The editor updates its value before Mina Grammar finishes verifying the paste.
+            // Undo after the app releases its temporary clipboard transaction.
+            let marker = NSPasteboard.PasteboardType("com.stevennana.LightGrammar.paste-operation")
+            _ = try until("Paste verification did not finish in " + kind) {
+                NSPasteboard.general.types?.contains(marker) == true ? nil : true
+            }
             try window.key(6, flags: .maskCommand)
             _ = try until("Safari undo failed") { attr(field,kAXValueAttribute) as? String == original ? true : nil }
             record("Safari " + kind + ": explicit Insert replaced the second occurrence and Undo restored all lines")

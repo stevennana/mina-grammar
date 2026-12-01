@@ -2,12 +2,12 @@
 
 ## Install and try your first suggestion
 
-1. Open the local-test DMG and drag the app to the **Applications** shortcut. Eject the image and launch the copy in Applications. To build the image yourself, follow the [developer guide](developer-guide.md).
+1. Download the Apple Silicon DMG from the [0.0.16 release](https://github.com/stevennana/mina-grammar/releases/tag/v0.0.16). Open the DMG and drag the app to the **Applications** shortcut. Eject the image and launch the copy in Applications. To build the image yourself, follow the [developer guide](developer-guide.md).
 2. Click **Aa** in the menu bar. To try the app without a key, open **Settings → AI Connection**, choose **Local examples**, and save.
 3. For inline suggestions, go to **Settings → Editor → Request permission** and enable the installed app in the macOS Accessibility list. Manage per-app behavior in the App permissions table on this tab.
 4. In a TextEdit plain-text document, select `She have sent the report.` and click its inline badge. Choose **Correct** to see the example correction.
 
-Custom builds use the name chosen at build time. The current local DMG uses ad hoc signing. Gatekeeper may restrict a copy downloaded from the internet.
+Custom builds use the name chosen at build time. The 0.0.16 download uses ad hoc signing. Gatekeeper may restrict a copy downloaded from the internet.
 
 ## Connect an AI provider
 

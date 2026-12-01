@@ -2,7 +2,7 @@
 
 ## Current scope
 
-Version 0.0.9 introduces the Mina Grammar brand and English interface. TextEdit plain text is the verified direct-edit surface. Safari standard textareas and basic contenteditable fields are covered for suggestions and copy. New editors receive a separate adapter, fixtures, and support decision. Track evidence, open goals, and limitations in the [support register](editor-support-register.md). The next editor experiment is the [Chrome cold-start AXRole comparison](editor-expansion-plan.md#implementation-sequence).
+[Version 0.0.16](https://github.com/stevennana/mina-grammar/releases/tag/v0.0.16) ships an Apple Silicon DMG. TextEdit and Notes support direct replacement on tested plain-text surfaces. Messages supports targeted paste in the composer. Safari defaults to Copy, with Insert available by app preference. Chrome and VS Code remain conditional. The [support register](editor-support-register.md) tracks configuration limits and the deferred delayed-paste case. Developer ID signing and notarization remain open.
 
 ## Release history
 

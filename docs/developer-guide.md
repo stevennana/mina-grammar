@@ -65,7 +65,7 @@ codesign --verify --strict "/Applications/Steven's Grammar.app"
 "/Applications/Steven's Grammar.app/Contents/MacOS/MinaGrammar" --accessibility-status
 ```
 
-Ad hoc signing requires no paid membership. For distribution, configure a Developer ID Application signing identity in `SIGN_IDENTITY` and a notarytool Keychain profile in `NOTARY_PROFILE`, then run `./scripts/package-dmg.sh` without `--local`. [VERSION](../VERSION) sets the release version. `BUILD_NUMBER` defaults to 1.
+Ad hoc signing requires no paid membership. The published 0.0.16 asset uses this ad hoc build path. For a Developer ID signed and notarized distribution, configure a Developer ID Application signing identity in `SIGN_IDENTITY` and a notarytool Keychain profile in `NOTARY_PROFILE`, then run `./scripts/package-dmg.sh` without `--local`. [VERSION](../VERSION) sets the release version. `BUILD_NUMBER` defaults to 1.
 
 ## Providers and tests
 
