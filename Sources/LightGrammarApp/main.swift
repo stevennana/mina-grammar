@@ -41,6 +41,9 @@ import AIIntegration
         }
         status.menu = menu
         schedule()
+        if CommandLine.arguments.contains("--compose") {
+            DispatchQueue.main.async { self.manual() }
+        }
     }
 
     func schedule() {
@@ -233,6 +236,12 @@ import AIIntegration
         item.title = paused ? "재개" : "일시정지"
     }
     @objc func quit() { NSApp.terminate(nil) }
+}
+
+if CommandLine.arguments.contains("--accessibility-status") {
+    let trusted = AXIsProcessTrusted()
+    print(trusted ? "Accessibility enabled" : "Accessibility permission required")
+    exit(trusted ? 0 : 1)
 }
 
 MainActor.assumeIsolated {
