@@ -4,7 +4,7 @@
 
 ## 현재 기준과 다음 개발 대상
 
-편집기가 늘어날 때마다 [지원 대장과 제한 정책](editor-support-register.md)에 목표·한계·판정 증거를 추가한다. 다음 공통 작업은 제한 안내와 강제 제외 판정이며 Chrome AXRole 실험을 첫 후속 기록으로 연결한다.
+편집기가 늘어날 때마다 [지원 대장과 제한 정책](editor-support-register.md)에 목표·한계·판정 증거를 추가한다. 복사 전용 결과는 우상단 C로 표시한다. 다음 공통 작업은 강제 제외 판정이며 Chrome AXRole 실험을 첫 후속 기록으로 연결한다.
 
 Chrome·Safari·VS Code의 후보별 실측 결과와 확장 순서는 [편집기 E2E 가능성 검토](editor-e2e-feasibility.md)에 기록했다. 현재 직접 적용 지원 범위는 TextEdit 일반 텍스트다. 0.0.8에서 [공통 하네스와 Safari 추천·복사 회귀](safari-e2e-0.0.8.md)를 추가했다. 다음 구현은 [Chrome 기본 실행 AXRole 비교 실험](editor-expansion-plan.md#6-실행-순서와-중단-기준)이다. 통과 후 브라우저 textarea 쓰기, VS Code 평문 어댑터 순서로 검토한다.
 

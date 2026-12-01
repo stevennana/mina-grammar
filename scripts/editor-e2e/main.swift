@@ -55,6 +55,7 @@ func browserCase(_ kind: String, app: InstalledApp, html: String, directory: URL
         try app.press("다시 시도", from: window)
     }
     _ = try until("Suggestion did not arrive") { app.control("복사") }
+    try expect(app.hasAvailableActionsMarker, "Missing copy-only C indicator")
     try expect(app.control("적용") == nil, "Copy-only surface offered direct write")
     try app.copy(expected: answer, from: window)
     try expect(attr(field, kAXValueAttribute) as? String == original, "Copy edited the document")
@@ -153,6 +154,7 @@ func textEditCase(_ app: InstalledApp, directory: URL) throws {
     try expect(AXUIElementSetAttributeValue(field, kAXSelectedTextRangeAttribute as CFString, AXValueCreate(.cfRange,&caret)!) == .success, "Cannot set caret")
     try app.press("영어로", from: window)
     let applyButton = try until("No apply action") { app.control("적용") }
+    try expect(!app.hasAvailableActionsMarker, "Unnecessary copy-only indicator in TextEdit")
     try expect((attr(applyButton, kAXHelpAttribute) as? String)?.contains("Tab") == true,
                "TextEdit Tab unavailable; check whether a password input has keyboard focus")
     try window.key(48)

@@ -61,6 +61,13 @@ private final class SuggestionPanel: NSPanel {
                 .labelsHidden()
                 Spacer()
                 Button("닫기", action: close).keyboardShortcut(.cancelAction)
+                if let output, output != source, apply == nil {
+                    Text("C")
+                        .font(.caption.monospaced().weight(.semibold))
+                        .foregroundStyle(.secondary)
+                        .help("복사")
+                        .accessibilityIdentifier("available-actions")
+                }
             }
             Text("문체 · " + styleName).font(.caption).foregroundStyle(.secondary)
             if let output {
