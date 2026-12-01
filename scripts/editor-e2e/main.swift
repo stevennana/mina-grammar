@@ -128,7 +128,7 @@ func denyCase(bundle: URL, html: String, directory: URL, excluded: Bool) throws 
         return excluded ? (attr(field,kAXRoleAttribute) as? String == kAXTextAreaRole ? true : nil)
                         : (attr(field,kAXSubroleAttribute) as? String == kAXSecureTextFieldSubrole ? true : nil)
     }
-    let app = try InstalledApp(bundle: bundle, directory: directory, arguments: ["-excluded", excluded ? "(com.apple.Safari)" : "()"])
+    let app = try InstalledApp(bundle: bundle, directory: directory, arguments: ["-appPolicyModes", excluded ? "{ \"com.apple.Safari\" = exclude; }" : "{}"])
     defer { app.stop() }
     _ = try until("Negative branch was not exercised") {
         let times = (try? app.count(excluded ? "excludedSkipped" : "secureSkipped")) ?? 0
@@ -162,8 +162,8 @@ func textEditCase(_ app: InstalledApp, directory: URL, actions: String = "both")
         return
     }
     let applyButton = try until("No apply action") { app.control("Apply") }
-    try expect(app.availableActionsMarker == (actions == "insert" ? "P" : nil), "Wrong capability marker in TextEdit")
-    try expect((app.control("Copy") != nil) == (actions == "both"), "Wrong Copy availability in TextEdit")
+    try expect(app.availableActionsMarker == nil, "Wrong capability marker in TextEdit")
+    try expect(app.control("Copy") != nil, "Wrong Copy availability in TextEdit")
     try expect((attr(applyButton, kAXHelpAttribute) as? String)?.contains("Tab") == true,
                "TextEdit Tab unavailable; check whether a password input has keyboard focus")
     try window.key(48)
@@ -214,7 +214,7 @@ func run() throws {
         record("Safari textarea: configured provider response and copy")
         return
     }
-    let app = try InstalledApp(bundle: bundle, directory: dir, arguments: ["-exampleDelayMS","1000","-exampleFailFirst","YES","-excluded","()","-editorActions","{}"])
+    let app = try InstalledApp(bundle: bundle, directory: dir, arguments: ["-exampleDelayMS","1000","-exampleFailFirst","YES","-appPolicyModes","{}"])
     do {
         defer { app.stop() }
         try browserCase("plain", app: app, html: html, directory: dir, retry: true)
@@ -223,7 +223,7 @@ func run() throws {
     }
     for mode in ["copy", "insert"] {
         let configured = try InstalledApp(bundle: bundle, directory: dir, arguments: [
-            "-excluded", "()", "-editorActions", "{ \"com.apple.TextEdit\" = " + mode + "; }"
+            "-appPolicyModes", "{ \"com.apple.TextEdit\" = " + mode + "; }"
         ])
         defer { configured.stop() }
         try textEditCase(configured, directory: dir, actions: mode)

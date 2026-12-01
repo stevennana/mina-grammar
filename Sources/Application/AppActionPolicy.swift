@@ -1,45 +1,39 @@
+import Combine
 import Foundation
 
-public enum AppActions: String, Codable {
-    case copy, insert, both
-    public var canCopy: Bool { self != .insert }
-    public var canInsert: Bool { self != .copy }
+public enum AppActions: String, Codable, CaseIterable {
+    case exclude, copy, insert
+    public var title: String { rawValue.capitalized }
 }
 
 public struct AppActionPolicy {
-    public var excluded: Set<String>
-    public var overrides: [String: AppActions]
+    public private(set) var overrides: [String: AppActions]
+    public private(set) var excluded: Set<String>
     public let insertCapable: Set<String>
-    public init(excluded: Set<String>, overrides: [String: AppActions], insertCapable: Set<String>) {
-        self.excluded = excluded
+    public init(overrides: [String: AppActions], insertCapable: Set<String>) {
         self.overrides = overrides
         self.insertCapable = insertCapable
+        excluded = Set(overrides.filter { $0.value == .exclude }.keys)
     }
-    public func preference(for id: String) -> AppActions {
-        guard insertCapable.contains(id) else { return .copy }
-        return overrides[id] ?? .both
+    public func preference(for id: String) -> AppActions { overrides[id] ?? .insert }
+
+    public mutating func select(_ mode: AppActions, for id: String) {
+        overrides[id] = mode
+        if mode == .exclude { excluded.insert(id) } else { excluded.remove(id) }
     }
-    public mutating func setCopy(_ value: Bool, for id: String) {
-        guard !excluded.contains(id) else { return }
-        let current = preference(for: id)
-        if !value && !current.canInsert { excluded.insert(id); return }
-        overrides[id] = value ? (current.canInsert ? .both : .copy) : .insert
-    }
-    public mutating func setInsert(_ value: Bool, for id: String) {
-        guard !excluded.contains(id), insertCapable.contains(id) else { return }
-        let current = preference(for: id)
-        if !value && !current.canCopy { excluded.insert(id); return }
-        overrides[id] = value ? (current.canCopy ? .both : .insert) : .copy
-    }
+
     public func allowed(for id: String, writable: Bool) -> (copy: Bool, insert: Bool) {
-        guard !excluded.contains(id) else { return (false, false) }
-        let actions = preference(for: id)
-        return (actions.canCopy, actions.canInsert && writable)
+        switch preference(for: id) {
+        case .exclude: return (false, false)
+        case .copy: return (true, false)
+        case .insert: return (true, insertCapable.contains(id) && writable)
+        }
     }
 }
 
 @MainActor public final class DiscoveredApps: ObservableObject {
     @Published public private(set) var ids: Set<String>
+    public let popupExclusions = PassthroughSubject<String, Never>()
     private let persist: (Set<String>) -> Void
     public init(ids: Set<String>, persist: @escaping (Set<String>) -> Void) {
         self.ids = ids

@@ -6,15 +6,20 @@ public struct LocalAppPolicies {
     public init(defaults: UserDefaults = .standard) { self.defaults = defaults }
 
     public func load() -> AppActionPolicy {
-        let raw = defaults.dictionary(forKey: "editorActions") as? [String: String] ?? [:]
-        return AppActionPolicy(excluded: Set(defaults.stringArray(forKey: "excluded") ?? []),
-                               overrides: raw.compactMapValues(AppActions.init(rawValue:)),
-                               insertCapable: AXEditor.insertCapableAppIDs)
+        let modes: [String: AppActions]
+        if let stored = defaults.dictionary(forKey: "appPolicyModes") as? [String: String] {
+            modes = stored.compactMapValues(AppActions.init(rawValue:))
+        } else {
+            let legacy = defaults.dictionary(forKey: "editorActions") as? [String: String] ?? [:]
+            var migrated = legacy.compactMapValues { $0 == "both" ? .insert : AppActions(rawValue: $0) }
+            for id in defaults.stringArray(forKey: "excluded") ?? [] { migrated[id] = .exclude }
+            modes = migrated
+        }
+        return AppActionPolicy(overrides: modes, insertCapable: AXEditor.insertCapableAppIDs)
     }
 
     public func save(_ policy: AppActionPolicy) {
-        defaults.set(policy.excluded.sorted(), forKey: "excluded")
-        defaults.set(policy.overrides.mapValues(\.rawValue), forKey: "editorActions")
+        defaults.set(policy.overrides.mapValues(\.rawValue), forKey: "appPolicyModes")
     }
 
     @MainActor public func discoveredApps() -> DiscoveredApps {

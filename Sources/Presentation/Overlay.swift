@@ -47,7 +47,7 @@ private final class SuggestionPanel: NSPanel {
     }
 
     public func card(source: String, mode: WritingMode, styleName: String, at rect: CGRect, output: String?, failure: SuggestionFailure?,
-                     incident: DiagnosticEvent?, export: @escaping (DiagnosticScope) -> Void,
+                     incident: DiagnosticEvent?, export: @escaping (DiagnosticScope) -> Void, excludeApp: (() -> Void)?,
                      settingsHint: String, configure: (() -> Void)?,
                      copy: (() -> Void)?, apply: (() -> Bool)?, editorTabAvailable: Bool, close: @escaping () -> Void,
                      request: @escaping (WritingMode) -> Void) {
@@ -61,11 +61,11 @@ private final class SuggestionPanel: NSPanel {
                 .labelsHidden()
                 Spacer()
                 Button("Close", action: close).keyboardShortcut(.cancelAction)
-                if let output, output != source, (apply == nil) != (copy == nil) {
-                    Text(apply == nil ? "C" : "P")
+                if let output, output != source, apply == nil, copy != nil {
+                    Text("C")
                         .font(.caption.monospaced().weight(.semibold))
                         .foregroundStyle(.secondary)
-                        .help(apply == nil ? "Copy" : "Insert")
+                        .help("Copy")
                         .accessibilityIdentifier("available-actions")
                 }
             }
@@ -112,6 +112,14 @@ private final class SuggestionPanel: NSPanel {
                 case .close: EmptyView()
                 }
             } else { ProgressView("Getting suggestion…").controlSize(.small) }
+            if let excludeApp {
+                HStack {
+                    Spacer()
+                    Button("Exclusive App", action: excludeApp)
+                        .controlSize(.small)
+                        .help("Stop suggestions for this app. Change its policy in Settings → Editor.")
+                }
+            }
         }.padding(14).frame(width: 340), at: rect)
         if NSWorkspace.shared.isVoiceOverEnabled {
             let announcement = failure?.message ?? (output == nil ? "Getting suggestion" : "Suggestion ready")

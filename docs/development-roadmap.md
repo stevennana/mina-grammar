@@ -18,6 +18,7 @@ Version 0.0.9 introduces the Mina Grammar brand and English interface. TextEdit 
 | 0.0.8 | Safari adapter, reusable installed-app tests, copy-only marker, configurable local branding | Fifteen fixture cases and a real-provider Safari case passed. TextEdit retained direct Apply and Undo. [Safari report](safari-e2e-0.0.8.md) |
 | 0.0.9 | Mina Grammar branding and English interface and documentation | Settings, stored keys, diagnostic modes, and built-in style migration remained compatible. |
 | 0.0.10 | Locally discovered app list with Exclude, Copy, and Insert preferences | Verified unknown-app copy defaults, disabled unverified insertion, legacy exclusions, saved TextEdit preferences, and capability-based card actions. |
+| 0.0.11 | Single Exclude, Copy, or Insert policy per app and one-click popup exclusion | Insert includes Copy and uses the verified write capability of the active editor. |
 
 ## Milestones and gates
 

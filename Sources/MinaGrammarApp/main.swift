@@ -183,11 +183,6 @@ import AIIntegration
             settled = ProcessInfo.processInfo.systemUptime
             return
         }
-        if !appPolicy.preference(for: now.sourceAppID).canCopy && !now.canApply {
-            if popup.cardVisible || lastRect != nil { reset() }
-            popup.dismiss(at: now)
-            return
-        }
         guard popup.phase != .dismissed, ProcessInfo.processInfo.systemUptime - settled >= 0.5 else { return }
         let analysisStart = badgeMode == nil ? PopupTiming.start() : nil
         if badgeMode == nil {
@@ -320,9 +315,21 @@ import AIIntegration
                     return true
                 }
             }
+            let excludeApp: (() -> Void)? = owner.map { target in
+                { [weak self] in
+                    guard let self, self.popup.accepts(ticket) else { return }
+                    let id = target.sourceAppID
+                    self.appPolicy.select(.exclude, for: id)
+                    self.policyStore.save(self.appPolicy)
+                    self.reset()
+                    self.editor.stop()
+                    self.discovered.observe([id])
+                    self.discovered.popupExclusions.send(id)
+                }
+            }
             let editorTabAvailable = apply.map { editorTab.arm(accept: $0) } ?? false
             overlay.card(source: source, mode: mode, styleName: style.name, at: lastRect ?? rect, output: output, failure: failure,
-                         incident: incident, export: exportDiagnostics, settingsHint: "Check your credentials and model under Settings → AI Connection.", configure: { [weak self] in
+                         incident: incident, export: exportDiagnostics, excludeApp: excludeApp, settingsHint: "Check your credentials and model under Settings → AI Connection.", configure: { [weak self] in
                              if valid() { self?.settings() }
                          }, copy: actions.copy ? {
                 if let output, valid() {

@@ -26,11 +26,11 @@ Settings → Editor lists running regular apps at launch and adds newly activate
 
 | Setting | Effect |
 |---|---|
-| Exclude | Skip automatic reads, suggestions, and insertion for the app. Clear it to restore its previous action choices. |
-| Copy | Offer Copy when an eligible field supplies a suggestion. New, unverified apps default to this option. A row in this table does not guarantee inline text access. The badge appears only on readable fields. |
-| Insert | Offer Apply and Tab only when both the user preference and the active field permit replacement. The checkbox is disabled for apps without a verified insertion adapter. TextEdit retains its existing Copy + Insert default. |
+| Exclude | Skip automatic reads, suggestions, copying, and insertion for this app. Select Copy or Insert in Settings to resume. |
+| Copy | Show suggestions for readable fields and offer Copy only. Tab stays with the editor. |
+| Insert (default) | Always includes Copy. Offer Apply and Tab when the active field and its adapter support verified replacement. Otherwise the result is copy-only. |
 
-Use **Save** to apply your changes or **Cancel** to discard them. Turning off the last action selects Exclude. The result card shows **C** for copy only, **P** for insert only, and no marker for both.
+Use one of the three option buttons for each app, then **Save**. **Cancel** discards pending settings edits. To stop suggestions immediately, click **Exclusive App** in the lower-right corner of an inline card. It closes the card, cancels pending work, and saves Exclude for the originating app. The Editor list reflects the change without another Save. The copy-only card shows **C**; full actions have no marker.
 
 ## Write, copy, and apply
 

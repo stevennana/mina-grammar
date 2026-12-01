@@ -120,6 +120,9 @@ public struct SettingsView: View {
                 }.keyboardShortcut(.defaultAction)
             }.padding([.horizontal, .bottom])
         }
+        .onReceive(discovered.popupExclusions) { id in
+            draft.policy.select(.exclude, for: id)
+        }
         .task(id: lookup) {
             guard let ticket = lookup else { return }
             do {
