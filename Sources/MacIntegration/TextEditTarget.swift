@@ -6,6 +6,7 @@ final class TextEditTarget: AXTarget {
     static let bundleID = "com.apple.TextEdit"
 
     override var diagnosticEditor: DiagnosticEditor { .textEdit }
+    override class var supportsInsertion: Bool { true }
     override var canApply: Bool {
         return [kAXSelectedTextRangeAttribute, kAXSelectedTextAttribute].allSatisfy {
             var writable = DarwinBoolean(false)

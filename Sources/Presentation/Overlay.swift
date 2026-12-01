@@ -49,7 +49,7 @@ private final class SuggestionPanel: NSPanel {
     public func card(source: String, mode: WritingMode, styleName: String, at rect: CGRect, output: String?, failure: SuggestionFailure?,
                      incident: DiagnosticEvent?, export: @escaping (DiagnosticScope) -> Void,
                      settingsHint: String, configure: (() -> Void)?,
-                     copy: @escaping () -> Void, apply: (() -> Bool)?, editorTabAvailable: Bool, close: @escaping () -> Void,
+                     copy: (() -> Void)?, apply: (() -> Bool)?, editorTabAvailable: Bool, close: @escaping () -> Void,
                      request: @escaping (WritingMode) -> Void) {
         panel.acceptTab = apply
         show(VStack(alignment: .leading, spacing: 10) {
@@ -61,11 +61,11 @@ private final class SuggestionPanel: NSPanel {
                 .labelsHidden()
                 Spacer()
                 Button("Close", action: close).keyboardShortcut(.cancelAction)
-                if let output, output != source, apply == nil {
-                    Text("C")
+                if let output, output != source, (apply == nil) != (copy == nil) {
+                    Text(apply == nil ? "C" : "P")
                         .font(.caption.monospaced().weight(.semibold))
                         .foregroundStyle(.secondary)
-                        .help("Copy")
+                        .help(apply == nil ? "Copy" : "Insert")
                         .accessibilityIdentifier("available-actions")
                 }
             }
@@ -84,7 +84,7 @@ private final class SuggestionPanel: NSPanel {
                         }.frame(maxWidth: .infinity, alignment: .leading)
                     }.frame(maxHeight: 160)
                     HStack {
-                        Button("Copy", action: copy)
+                        if let copy { Button("Copy", action: copy) }
                         if let apply {
                             Button(editorTabAvailable || panel.keyboardNavigation ? "Apply ⇥" : "Apply") { _ = apply() }
                                 .accessibilityLabel("Apply")

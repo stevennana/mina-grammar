@@ -21,10 +21,10 @@ public struct ConnectionPreferences {
     public var openAIModel: String
     public var claudeModel: String
     public var styles = StylePreferences()
-    public var excluded: Set<String>
-    public init(mode: Mode, baseURL: String, openAIModel: String, claudeModel: String, excluded: Set<String>) {
+    public var policy: AppActionPolicy
+    public init(mode: Mode, baseURL: String, openAIModel: String, claudeModel: String, policy: AppActionPolicy) {
         self.mode = mode; self.baseURL = baseURL; self.openAIModel = openAIModel
-        self.claudeModel = claudeModel; self.excluded = excluded
+        self.claudeModel = claudeModel; self.policy = policy
     }
 }
 
@@ -37,6 +37,7 @@ public struct SettingsView: View {
     @State private var lookup: UUID?
     @State private var pickingModel = false
     @State private var search = ""
+    private let discovered: DiscoveredApps
     private let diagnostics: Diagnostics
     private let export: (DiagnosticScope) -> Void
     private let models: (String, String) async throws -> [String]
@@ -45,11 +46,12 @@ public struct SettingsView: View {
     private let permission: (Bool) -> Bool
     private let save: (ConnectionPreferences, String) -> String?
     private let close: () -> Void
-    public init(initial: ConnectionPreferences, diagnostics: Diagnostics, export: @escaping (DiagnosticScope) -> Void, chooseApp: @escaping () -> String?, appName: @escaping (String) -> String, permission: @escaping (Bool) -> Bool,
+    public init(initial: ConnectionPreferences, discovered: DiscoveredApps, diagnostics: Diagnostics, export: @escaping (DiagnosticScope) -> Void, chooseApp: @escaping () -> String?, appName: @escaping (String) -> String, permission: @escaping (Bool) -> Bool,
                 models: @escaping (String, String) async throws -> [String],
                 save: @escaping (ConnectionPreferences, String) -> String?, close: @escaping () -> Void) {
         _draft = State(initialValue: initial)
         _trusted = State(initialValue: permission(false))
+        self.discovered = discovered
         self.diagnostics = diagnostics
         self.export = export
         self.chooseApp = chooseApp
@@ -104,16 +106,7 @@ public struct SettingsView: View {
                         if trusted { Text("Allowed").foregroundStyle(.secondary) }
                         else { Button("Request permission") { trusted = permission(true) } }
                     }
-                    Section("Excluded apps") {
-                        ForEach(draft.excluded.sorted(), id: \.self) { id in
-                            HStack { Text(id); Spacer(); Button("Remove") { draft.excluded.remove(id) } }
-                        }
-                        Button("Add app…") {
-                            if let id = chooseApp() {
-                                draft.excluded.insert(id)
-                            }
-                        }
-                    }
+                    EditorPolicyTable(policy: $draft.policy, discovered: discovered, chooseApp: chooseApp, appName: appName)
                 }.formStyle(.grouped).tabItem { Label("Editor", systemImage: "text.cursor") }
                 DiagnosticsView(diagnostics: diagnostics, export: export).tabItem { Label("Diagnostics", systemImage: "stethoscope") }
             }

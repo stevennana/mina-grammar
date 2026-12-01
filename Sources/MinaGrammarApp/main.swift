@@ -39,7 +39,10 @@ import AIIntegration
     var lastRect: CGRect?
     var modal = false
     var paused = false
-    var excluded: Set<String> { Set(defaults.stringArray(forKey: "excluded") ?? []) }
+    let policyStore = LocalAppPolicies()
+    lazy var appPolicy = policyStore.load()
+    lazy var discovered = policyStore.discoveredApps()
+    var excluded: Set<String> { appPolicy.excluded }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let lastPID = Int32(truncatingIfNeeded: defaults.integer(forKey: "diagnosticSessionPID"))
@@ -69,9 +72,9 @@ import AIIntegration
         status.menu = menu
         editor.onEdit = { [weak self] in self?.editorDidChange() }
         let center = NSWorkspace.shared.notificationCenter
-        for name in [NSWorkspace.didActivateApplicationNotification, NSWorkspace.activeSpaceDidChangeNotification] {
-            center.addObserver(self, selector: #selector(contextChanged), name: name, object: nil)
-        }
+        discovered.observe(Set(NSWorkspace.shared.runningApplications.compactMap(LocalAppPolicies.discoverableID)))
+        center.addObserver(self, selector: #selector(activated(_:)), name: NSWorkspace.didActivateApplicationNotification, object: nil)
+        center.addObserver(self, selector: #selector(contextChanged), name: NSWorkspace.activeSpaceDidChangeNotification, object: nil)
         for name in [NSWorkspace.willSleepNotification, NSWorkspace.didWakeNotification,
                      NSWorkspace.sessionDidResignActiveNotification, NSWorkspace.sessionDidBecomeActiveNotification] {
             center.addObserver(self, selector: #selector(availability(_:)), name: name, object: nil)
@@ -95,6 +98,12 @@ import AIIntegration
         timer = Timer.scheduledTimer(withTimeInterval: interval, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.tick() }
         }
+    }
+
+    @objc func activated(_ note: Notification) {
+        if let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication,
+           let id = LocalAppPolicies.discoverableID(app) { discovered.observe([id]) }
+        contextChanged()
     }
 
     @objc func contextChanged() {
@@ -170,6 +179,11 @@ import AIIntegration
             settled = ProcessInfo.processInfo.systemUptime
             return
         }
+        if !appPolicy.preference(for: now.sourceAppID).canCopy && !now.canApply {
+            if popup.cardVisible || lastRect != nil { reset() }
+            popup.dismiss(at: now)
+            return
+        }
         guard popup.phase != .dismissed, ProcessInfo.processInfo.systemUptime - settled >= 0.5 else { return }
         let analysisStart = badgeMode == nil ? PopupTiming.start() : nil
         if badgeMode == nil {
@@ -214,6 +228,8 @@ import AIIntegration
         guard !paused, suspended.isEmpty else { return }
         guard let target = editor.capture(excluding: excluded) else { manual(); return }
         reset()
+        let actions = appPolicy.allowed(for: target.sourceAppID, writable: target.canApply)
+        guard actions.copy || actions.insert else { manual(); return }
         popup.track(target)
         let automatic = WritingMode.automatic(target.text)
         if automatic == .correct { issue = LocalGrammarChecker.issue(in: target.text) }
@@ -268,9 +284,10 @@ import AIIntegration
                 diagnostics.record(DiagnosticEvent(.suggest, code: .recovered, attempt: attempt, provider: providerKind, mode: mode, editor: category))
             }
             var apply: (() -> Bool)?
-            if let owner, let output, output != source, owner.canApply {
+            let actions = owner.map { appPolicy.allowed(for: $0.sourceAppID, writable: $0.canApply) } ?? (copy: true, insert: false)
+            if let owner, let output, output != source, actions.insert {
                 apply = { [weak self] in
-                    guard let self, valid(), self.popup.beginApply(ticket) else { return false }
+                    guard let self, valid(), self.appPolicy.allowed(for: owner.sourceAppID, writable: owner.canApply).insert, self.popup.beginApply(ticket) else { return false }
                     let writeAttempt = DiagnosticAttempt()
                     EditorTestEvent.apply.emit()
                     let result = owner.apply(output, excluding: self.excluded)
@@ -286,13 +303,13 @@ import AIIntegration
             overlay.card(source: source, mode: mode, styleName: style.name, at: lastRect ?? rect, output: output, failure: failure,
                          incident: incident, export: exportDiagnostics, settingsHint: "Check your credentials and model under Settings → AI Connection.", configure: { [weak self] in
                              if valid() { self?.settings() }
-                         }, copy: {
+                         }, copy: actions.copy ? {
                 if let output, valid() {
                     NSPasteboard.general.clearContents()
                     NSPasteboard.general.setString(output, forType: .string)
                     close()
                 }
-            }, apply: apply, editorTabAvailable: editorTabAvailable, close: close, request: { [weak self] next in
+            } : nil, apply: apply, editorTabAvailable: editorTabAvailable, close: close, request: { [weak self] next in
                 guard let self, valid() else { return }
                 if case .retry(let date) = failure?.recovery, let date, Date() < date { return }
                 self.begin(source: source, mode: next, rect: self.lastRect ?? rect, snapshot: style,
@@ -375,14 +392,20 @@ import AIIntegration
             mode: .init(rawValue: defaults.string(forKey: "provider") ?? "") ?? .automatic,
             baseURL: defaults.string(forKey: "openAIBaseURL") ?? ProcessInfo.processInfo.environment["LLM_BASE"] ?? "https://api.openai.com/v1",
             openAIModel: defaults.string(forKey: "openAIModel") ?? ProcessInfo.processInfo.environment["MODEL"] ?? "",
-            claudeModel: defaults.string(forKey: "model") ?? "", excluded: excluded)
+            claudeModel: defaults.string(forKey: "model") ?? "", policy: appPolicy)
         initial.styles = styles.load()
         let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 568, height: 560),
                               styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
         window.delegate = self
         window.title = displayName + " Settings"
         window.isReleasedWhenClosed = false
-        window.contentView = NSHostingView(rootView: SettingsView(initial: initial, diagnostics: diagnostics, export: exportDiagnostics, chooseApp: AppSelection.choose, appName: AppSelection.name, permission: { request in
+        var names: [String: String] = [:]
+        window.contentView = NSHostingView(rootView: SettingsView(initial: initial, discovered: discovered, diagnostics: diagnostics, export: exportDiagnostics, chooseApp: AppSelection.choose, appName: { id in
+            if let cached = names[id] { return cached }
+            let name = AppSelection.name(id)
+            names[id] = name
+            return name
+        }, permission: { request in
             request ? AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary) : AXIsProcessTrusted()
         }, models: { url, entered in
             let attempt = DiagnosticAttempt()
@@ -451,7 +474,10 @@ import AIIntegration
         }
         do { try styles.save(draft.styles) } catch { diagnostics.record(DiagnosticEvent(.settings, code: .settings)); return "Could not save style settings." }
         defaults.set(draft.mode.rawValue, forKey: "provider")
-        defaults.set(draft.excluded.sorted(), forKey: "excluded")
+        appPolicy = draft.policy
+        policyStore.save(appPolicy)
+        discovered.observe(Set(appPolicy.overrides.keys).union(excluded))
+        editor.stop()
         reset()
         return nil
     }

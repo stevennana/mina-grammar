@@ -1,6 +1,6 @@
 # Editor support register and limitation policy
 
-Baseline 0.0.8. Record goals even when a surface fails. Capability markers on result cards are implemented. Policy-enforced app exclusion is a design item. No app has been designated for forced exclusion.
+Editor compatibility baseline 0.0.8; user permissions added in 0.0.10. Record goals even when a surface fails. Capability markers on result cards are implemented. Policy-enforced app exclusion is a design item. No app has been designated for forced exclusion.
 
 ## Current decisions
 
@@ -42,6 +42,10 @@ To confirm a limitation, reproduce the failed goal, document alternatives, retai
 
 A future versioned policy catalog should reference a register ID, app/version/surface condition, capabilities, reason code, evidence, and retest conditions. Keep uncertain version ranges out of shipped rules. MacIntegration checks app-level exclusions before attaching observers and surface exclusions before reading text. On departure, invalidate the card, request, write, and shortcut.
 
-Application intersects policy permissions with verified runtime capabilities. Protected fields take precedence. Either a user or a policy exclusion stops automatic handling. An unknown eligible surface can use the generic copy-only path. Authorize writes separately. Presentation consumes available actions: **C** means copy, **P** would mean direct paste/apply alone, and all available actions means no marker. Loading, error, and unchanged cards show none. The proposed settings UI distinguishes editable user exclusions from read-only compatibility exclusions and preserves the user's choice when a policy restriction is lifted. Neither AI requests nor diagnostic exports need app IDs or site addresses.
+Application intersects policy permissions with verified runtime capabilities. Protected fields take precedence. Either a user or a policy exclusion stops automatic handling. An unknown eligible surface can use the generic copy-only path. Authorize writes separately. Presentation consumes available actions: **C** means copy, **P** means direct insertion alone, and all available actions means no marker. Loading, error, and unchanged cards show none. The proposed settings UI distinguishes editable user exclusions from read-only compatibility exclusions and preserves the user's choice when a policy restriction is lifted. Neither AI requests nor diagnostic exports need app IDs or site addresses.
 
 Exercise full support, copy-only, limited geometry, manual entry, surface exclusion, and enforced exclusion with fake adapters. Include unknown versions and overlapping user/policy rules. Repeat the installed fixture with each new adapter. For enforced exclusions verify zero observer attachments, reads, requests, panels, writes, or intercepted Tabs, including a late completion during transition. Reject conflicting policy rules and UI actions wider than the approved capability. Test synthetic exclusions before adding evidence-backed production rules and link the next Chrome investigation to CH-01.
+
+## User permissions in 0.0.10
+
+Discovery is independent of captured editor content. The Editor tab lists seen regular applications and manual additions by bundle identifier, supports search, and saves Exclude, Copy, and Insert choices. Existing exclusions remain in effect. Unverified apps are copy-only; approved insertion still requires a writable target and a valid session at the moment of application. A user exclusion takes precedence over action choices. These settings do not promote a surface in the compatibility register.

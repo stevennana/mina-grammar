@@ -55,7 +55,7 @@ func browserCase(_ kind: String, app: InstalledApp, html: String, directory: URL
         try app.press("Retry", from: window)
     }
     _ = try until("Suggestion did not arrive") { app.control("Copy") }
-    try expect(app.hasAvailableActionsMarker, "Missing copy-only C indicator")
+    try expect(app.availableActionsMarker == "C", "Missing copy-only C indicator")
     try expect(app.control("Apply") == nil, "Copy-only surface offered direct write")
     try app.copy(expected: answer, from: window)
     try expect(attr(field, kAXValueAttribute) as? String == original, "Copy edited the document")
@@ -141,7 +141,7 @@ func denyCase(bundle: URL, html: String, directory: URL, excluded: Bool) throws 
     record(excluded ? "Safari excluded: no reads, requests or panel" : "Safari password: no reads, requests or panel")
 }
 
-func textEditCase(_ app: InstalledApp, directory: URL) throws {
+func textEditCase(_ app: InstalledApp, directory: URL, actions: String = "both") throws {
     let title = "MinaGrammar-" + UUID().uuidString + ".txt"
     let file = directory.appendingPathComponent(title)
     try original.write(to: file, atomically: true, encoding: .utf8)
@@ -153,8 +153,17 @@ func textEditCase(_ app: InstalledApp, directory: URL) throws {
     var caret = CFRange(location: span.location + 4, length: 0)
     try expect(AXUIElementSetAttributeValue(field, kAXSelectedTextRangeAttribute as CFString, AXValueCreate(.cfRange,&caret)!) == .success, "Cannot set caret")
     try app.press("Translate", from: window)
+    if actions == "copy" {
+        _ = try until("Missing copy action") { app.control("Copy") }
+        try expect(app.availableActionsMarker == "C" && app.control("Apply") == nil, "Copy policy offered a write")
+        try app.copy(expected: answer, from: window)
+        try expect(attr(field,kAXValueAttribute) as? String == original, "Copy policy changed the document")
+        record("TextEdit: Copy-only preference kept the original and offered C")
+        return
+    }
     let applyButton = try until("No apply action") { app.control("Apply") }
-    try expect(!app.hasAvailableActionsMarker, "Unnecessary copy-only indicator in TextEdit")
+    try expect(app.availableActionsMarker == (actions == "insert" ? "P" : nil), "Wrong capability marker in TextEdit")
+    try expect((app.control("Copy") != nil) == (actions == "both"), "Wrong Copy availability in TextEdit")
     try expect((attr(applyButton, kAXHelpAttribute) as? String)?.contains("Tab") == true,
                "TextEdit Tab unavailable; check whether a password input has keyboard focus")
     try window.key(48)
@@ -164,7 +173,7 @@ func textEditCase(_ app: InstalledApp, directory: URL) throws {
     try window.key(6, flags: .maskCommand)
     _ = try until("Undo did not restore original") { attr(field,kAXValueAttribute) as? String == original ? true : nil }
     try expect(try app.count("apply") == 1, "Expected one TextEdit write")
-    record("TextEdit: Tab applied second occurrence; single undo restored all lines")
+    record("TextEdit (" + actions + "): Tab applied second occurrence; single undo restored all lines")
 }
 
 func run() throws {
@@ -205,12 +214,19 @@ func run() throws {
         record("Safari textarea: configured provider response and copy")
         return
     }
-    let app = try InstalledApp(bundle: bundle, directory: dir, arguments: ["-exampleDelayMS","1000","-exampleFailFirst","YES","-excluded","()"])
+    let app = try InstalledApp(bundle: bundle, directory: dir, arguments: ["-exampleDelayMS","1000","-exampleFailFirst","YES","-excluded","()","-editorActions","{}"])
     do {
         defer { app.stop() }
         try browserCase("plain", app: app, html: html, directory: dir, retry: true)
         try browserCase("rich", app: app, html: html, directory: dir, retry: false)
         try textEditCase(app, directory: dir)
+    }
+    for mode in ["copy", "insert"] {
+        let configured = try InstalledApp(bundle: bundle, directory: dir, arguments: [
+            "-excluded", "()", "-editorActions", "{ \"com.apple.TextEdit\" = " + mode + "; }"
+        ])
+        defer { configured.stop() }
+        try textEditCase(configured, directory: dir, actions: mode)
     }
     try denyCase(bundle: bundle, html: html, directory: dir, excluded: false)
     try denyCase(bundle: bundle, html: html, directory: dir, excluded: true)

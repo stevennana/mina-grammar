@@ -60,6 +60,7 @@ class AXTarget: EditorTarget {
     }
 
     var diagnosticEditor: DiagnosticEditor { .other }
+    class var supportsInsertion: Bool { false }
     var canApply: Bool { false }
     func apply(_ replacement: String, excluding: Set<String>) -> ApplyResult { .writeFailed }
     public var selected: Bool { selection.length > 0 }
@@ -115,6 +116,8 @@ class AXTarget: EditorTarget {
 
 enum AXEditor {
     private static let targets: [String: AXTarget.Type] = [TextEditTarget.bundleID: TextEditTarget.self, SafariTarget.bundleID: SafariTarget.self]
+
+    static var insertCapableAppIDs: Set<String> { Set(targets.filter { $0.value.supportsInsertion }.keys) }
 
     public static func capture(excluding: Set<String>) -> AXTarget? {
         guard AXIsProcessTrusted(), let app = NSWorkspace.shared.frontmostApplication,

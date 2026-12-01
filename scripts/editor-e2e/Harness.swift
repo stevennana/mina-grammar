@@ -105,12 +105,14 @@ final class InstalledApp {
     func count(_ name: String) throws -> Int {
         try String(contentsOf: trace, encoding: .utf8).split(separator: "\n").filter { $0 == "MG_EDITOR " + name }.count
     }
-    var hasAvailableActionsMarker: Bool {
+    var availableActionsMarker: String? {
         let app = AXUIElementCreateApplication(process.processIdentifier)
-        return (attr(app, kAXWindowsAttribute) as? [AXUIElement] ?? []).contains { window in
-            find(window, { attr($0, kAXIdentifierAttribute) as? String == "available-actions" &&
-                attr($0, kAXValueAttribute) as? String == "C" }) != nil
+        for window in attr(app, kAXWindowsAttribute) as? [AXUIElement] ?? [] {
+            if let marker = find(window, { attr($0, kAXIdentifierAttribute) as? String == "available-actions" }) {
+                return attr(marker, kAXValueAttribute) as? String
+            }
         }
+        return nil
     }
     func control(_ name: String) -> AXUIElement? {
         let app = AXUIElementCreateApplication(process.processIdentifier)

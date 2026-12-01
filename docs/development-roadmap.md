@@ -16,6 +16,8 @@ Version 0.0.9 introduces the Mina Grammar brand and English interface. TextEdit 
 | 0.0.6 | Local incident journal and scoped JSONL export | Failure, retry, Tab, undo, and file export passed. Failure and recovery shared an operation ID. The feature build passed 21 tests. The settings order became AI Connection, Style, Editor, Diagnostics. [Diagnostics](error-reporting.md) |
 | 0.0.7 | Notification and polling latency measurements, faster polling for open cards | Both paths passed 100/100 samples on macOS 15.6.1 arm64. Interruptions were simulated at the user's request. Verified installed editing and diagnostic recovery. [Measurements](popup-performance-0.0.7.md) |
 | 0.0.8 | Safari adapter, reusable installed-app tests, copy-only marker, configurable local branding | Fifteen fixture cases and a real-provider Safari case passed. TextEdit retained direct Apply and Undo. [Safari report](safari-e2e-0.0.8.md) |
+| 0.0.9 | Mina Grammar branding and English interface and documentation | Settings, stored keys, diagnostic modes, and built-in style migration remained compatible. |
+| 0.0.10 | Locally discovered app list with Exclude, Copy, and Insert preferences | Verified unknown-app copy defaults, disabled unverified insertion, legacy exclusions, saved TextEdit preferences, and capability-based card actions. |
 
 ## Milestones and gates
 
