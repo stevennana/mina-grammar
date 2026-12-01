@@ -8,6 +8,7 @@ import MacIntegration
 import AIIntegration
 
 @MainActor final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
+    let displayName = Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String ?? "Light Grammar"
     let overlay = Overlay()
     let editor: any EditorAccess
 
@@ -54,8 +55,8 @@ import AIIntegration
         }
         status = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         status.button?.title = "Aa"
-        status.button?.toolTip = interrupted ? "Light Grammar · 이전 실행이 정상 종료되지 않았을 수 있습니다. 설정 → 진단에서 확인하세요." : "Light Grammar"
-        status.button?.setAccessibilityLabel("Light Grammar 글쓰기 메뉴")
+        status.button?.toolTip = interrupted ? displayName + " · 이전 실행이 정상 종료되지 않았을 수 있습니다. 설정 → 진단에서 확인하세요." : displayName
+        status.button?.setAccessibilityLabel(displayName + " 글쓰기 메뉴")
         let menu = NSMenu()
         for (title, action) in [
             ("현재 문장 확인", #selector(current)), ("직접 입력…", #selector(manual)),
@@ -379,7 +380,7 @@ import AIIntegration
         let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 568, height: 560),
                               styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
         window.delegate = self
-        window.title = "Light Grammar 설정"
+        window.title = displayName + " 설정"
         window.isReleasedWhenClosed = false
         window.contentView = NSHostingView(rootView: SettingsView(initial: initial, diagnostics: diagnostics, export: exportDiagnostics, chooseApp: AppSelection.choose, appName: AppSelection.name, permission: { request in
             request ? AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary) : AXIsProcessTrusted()

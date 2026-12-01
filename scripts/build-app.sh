@@ -1,13 +1,13 @@
 #!/bin/sh
 set -eu
 cd "$(dirname "$0")/.."
+. ./scripts/bundle-name.sh
 version=$(cat VERSION)
 build_number=${BUILD_NUMBER:-1}
 case "$build_number" in ""|*[!0-9]*) echo "Invalid build number" >&2; exit 1;; esac
 printf '%s\n' "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' || exit 1
 swift build -c release --product LightGrammar
 bin=$(swift build -c release --show-bin-path)
-app=".build/LightGrammar.app"
 mkdir -p "$app/Contents/MacOS"
 cp "$bin/LightGrammar" "$app/Contents/MacOS/LightGrammar"
 cat > "$app/Contents/Info.plist" <<PLIST
@@ -26,6 +26,8 @@ cat > "$app/Contents/Info.plist" <<PLIST
 </dict>
 </plist>
 PLIST
+plutil -replace CFBundleName -string "$display_name" "$app/Contents/Info.plist"
+plutil -insert CFBundleDisplayName -string "$display_name" "$app/Contents/Info.plist"
 if [ "${SIGN_IDENTITY:--}" = "-" ]; then
     codesign --force --sign - "$app"
 else

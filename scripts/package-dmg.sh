@@ -1,6 +1,7 @@
 #!/bin/sh
 set -eu
 cd "$(dirname "$0")/.."
+. ./scripts/bundle-name.sh
 version=$(cat VERSION)
 case "${1:-}" in
     --local) export SIGN_IDENTITY=- ;;
@@ -16,11 +17,11 @@ mkdir -p "$output"
 work=$(mktemp -d "$output/package.XXXXXX")
 trap 'rm -rf "$work"' EXIT
 mkdir "$work/image"
-ditto --norsrc --noextattr .build/LightGrammar.app "$work/image/LightGrammar.app"
-codesign --verify --strict "$work/image/LightGrammar.app"
+ditto --norsrc --noextattr "$app" "$work/image/$bundle_stem.app"
+codesign --verify --strict "$work/image/$bundle_stem.app"
 ln -s /Applications "$work/image/Applications"
-name="LightGrammar-$version.dmg"
-hdiutil create -fs HFS+ -format UDZO -volname "Light Grammar $version" -srcfolder "$work/image" "$work/$name"
+name="$bundle_stem-$version.dmg"
+hdiutil create -fs HFS+ -format UDZO -volname "$display_name $version" -srcfolder "$work/image" "$work/$name"
 if [ "${1:-}" != "--local" ]; then
     codesign --force --timestamp --sign "$SIGN_IDENTITY" "$work/$name"
     xcrun notarytool submit "$work/$name" --keychain-profile "$NOTARY_PROFILE" --wait --output-format plist > "$work/notary.plist"
@@ -31,4 +32,4 @@ if [ "${1:-}" != "--local" ]; then
 fi
 hdiutil verify "$work/$name"
 mv "$work/$name" "$output/$name"
-(cd "$output" && shasum -a 256 "$name" > "$name.sha256")
+(cd "$output" && shasum -a 256 "./$name" > "$name.sha256")
