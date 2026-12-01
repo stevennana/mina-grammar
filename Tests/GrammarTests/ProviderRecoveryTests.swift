@@ -13,7 +13,7 @@ private final class StubTransport: URLProtocol {
             client?.urlProtocol(self, didFailWithError: URLError(scenario == "offline" ? .notConnectedToInternet : .timedOut))
             return
         }
-        if scenario == "contract" {
+        if scenario == "contract" || scenario == "compatible" {
             var data = request.httpBody
             if data == nil, let stream = request.httpBodyStream {
                 stream.open()
@@ -21,15 +21,27 @@ private final class StubTransport: URLProtocol {
                 data = try? JSONSerialization.data(withJSONObject: JSONSerialization.jsonObject(with: stream))
             }
             let object = data.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
+            if scenario == "compatible" {
+                #expect(request.httpMethod == "POST" && url.path == "/compatible/v1/chat/completions")
+                #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer fixture")
+                #expect(request.value(forHTTPHeaderField: "x-api-key") == nil)
+                let messages = object?["messages"] as? [[String:String]]
+                #expect(messages?.first?["role"] == "system")
+                #expect(messages?.last == ["role":"user","content":"She have sent the report."])
+                #expect(object?["model"] as? String == "fixture-model")
+            } else {
             #expect(Set(object?.keys.map { $0 } ?? []) == Set(["model", "max_tokens", "system", "messages"]))
             #expect(object?["messages"] as? [[String: String]] == [["role": "user", "content": "She have sent the report."]])
             #expect(request.value(forHTTPHeaderField: "x-api-key") == "fixture")
+            }
         }
         let status = Int(scenario) ?? 200
         let response = HTTPURLResponse(url: url, statusCode: status, httpVersion: "HTTP/1.1", headerFields: ["Retry-After": "60"])!
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
         let body: String
         switch scenario {
+        case "compatible": body = #"{"choices":[{"finish_reason":"stop","message":{"content":"She has sent the report."}}]}"#
+        case "length": body = #"{"choices":[{"finish_reason":"length","message":{"content":"Partial"}}]}"#
         case "contract": body = #"{"stop_reason":"end_turn","content":[{"type":"text","text":"She has sent the report."}]}"#
         case "truncated": body = #"{"stop_reason":"max_tokens","content":[{"type":"text","text":"Partial"}]}"#
         default: body = "{}"
@@ -75,5 +87,26 @@ func adapterRecovery(_ scenario: String) async throws {
     for provider: any SuggestionProvider in [Examples() as any SuggestionProvider, claude] {
         let output = try await provider.suggest("She have sent the report.", mode: .correct)
         #expect(output == "She has sent the report.")
+    }
+}
+
+@Test func chatCompletionEndpoint() throws {
+    for base in ["https://fixture.invalid", "https://fixture.invalid/v1/", "https://fixture.invalid/v1/chat/completions"] {
+        #expect(try OpenAICompatible.endpoint(for: base).absoluteString == "https://fixture.invalid/v1/chat/completions")
+    }
+    #expect(throws: SuggestionFailure.self) { try OpenAICompatible.endpoint(for: "http://external.example") }
+    #expect(try OpenAICompatible.endpoint(for: "http://127.0.0.1:8080/proxy/v1").path == "/proxy/v1/chat/completions")
+}
+
+@Test(arguments: ["compatible", "length", "absent", "401"])
+func chatCompletionContract(_ scenario: String) async throws {
+    let provider = try OpenAICompatible(baseURL: "https://fixture.invalid/" + scenario + "/v1", model: "fixture-model", key: "fixture")
+    provider.configuration.protocolClasses = [StubTransport.self]
+    do {
+        let output = try await provider.suggest("She have sent the report.", mode: .correct)
+        #expect(scenario == "compatible" && output == "She has sent the report.")
+    } catch let error as SuggestionFailure {
+        #expect(error == (scenario == "401" ? .authentication : scenario == "length" ? .incomplete : .invalidReply))
+        #expect(scenario != "compatible")
     }
 }

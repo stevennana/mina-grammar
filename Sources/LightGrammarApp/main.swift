@@ -1,4 +1,5 @@
 import AppKit
+import SwiftUI
 import ApplicationServices
 import Application
 import Domain
@@ -6,7 +7,7 @@ import Presentation
 import MacIntegration
 import AIIntegration
 
-@MainActor final class App: NSObject, NSApplicationDelegate {
+@MainActor final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
     let overlay = Overlay()
     let editor: any EditorAccess
 
@@ -15,6 +16,7 @@ import AIIntegration
     let defaults = UserDefaults.standard
     lazy var exampleProvider = Examples(delayMilliseconds: defaults.integer(forKey: "exampleDelayMS"),
                                  failFirst: defaults.bool(forKey: "exampleFailFirst"))
+    var settingsWindow: NSWindow?
     var status: NSStatusItem!
     var timer: Timer?
     let popup = PopupSession()
@@ -39,11 +41,10 @@ import AIIntegration
         let menu = NSMenu()
         for (title, action) in [
             ("현재 문장 확인", #selector(current)), ("직접 입력…", #selector(manual)),
-            ("Claude 연결…", #selector(settings)), ("환경 변수 연결", #selector(environmentMode)), ("로컬 예제 모드", #selector(examples)),
-            ("손쉬운 사용 권한 요청", #selector(permission)), ("현재 앱 제외 / 해제", #selector(toggleApp)),
-            ("일시정지", #selector(pause(_:))), ("종료", #selector(quit))
+            ("일시정지", #selector(pause(_:))), ("설정…", #selector(settings)), ("종료", #selector(quit))
         ] {
-            let item = menu.addItem(withTitle: title, action: action, keyEquivalent: "")
+            if action == #selector(settings) { menu.addItem(.separator()) }
+            let item = menu.addItem(withTitle: title, action: action, keyEquivalent: action == #selector(settings) ? "," : "")
             item.target = self
         }
         status.menu = menu
@@ -61,7 +62,8 @@ import AIIntegration
             distributed.addObserver(self, selector: #selector(availability(_:)), name: Notification.Name(name), object: nil)
         }
         schedule()
-        if CommandLine.arguments.contains("--compose") {
+        if CommandLine.arguments.contains("--settings") { DispatchQueue.main.async { self.settings() } }
+        else if CommandLine.arguments.contains("--compose") {
             DispatchQueue.main.async { self.manual() }
         }
     }
@@ -211,11 +213,10 @@ import AIIntegration
                     if !success { NSSound.beep() }
                 }
             }
-            let keychain = defaults.string(forKey: "provider") == "keychain"
-            let hint = keychain ? "키체인에 저장할 모델과 키를 입력하세요." :
-                "셸의 ANTHROPIC_API_KEY, ANTHROPIC_MODEL, ANTHROPIC_BASE_URL을 확인하고 앱을 다시 실행하세요."
             overlay.card(source: source, mode: mode, at: lastRect ?? rect, output: output, failure: failure,
-                         settingsHint: hint, configure: keychain ? { [weak self] in if valid() { self?.settings() } } : nil, copy: {
+                         settingsHint: "설정의 AI 연결에서 인증 방식과 모델을 확인하세요.", configure: { [weak self] in
+                             if valid() { self?.settings() }
+                         }, copy: {
                 if let output, valid() {
                     NSPasteboard.general.clearContents()
                     NSPasteboard.general.setString(output, forType: .string)
@@ -233,6 +234,10 @@ import AIIntegration
         do {
             switch defaults.string(forKey: "provider") {
             case "examples": provider = exampleProvider
+            case "openai":
+                guard let url = defaults.string(forKey: "openAIBaseURL"), let model = defaults.string(forKey: "openAIModel"),
+                      let key = Secret.read(service: try openAIService(url)) else { throw SuggestionFailure.configuration }
+                provider = try OpenAICompatible(baseURL: url, model: model, key: key)
             case "keychain":
                 guard let model = defaults.string(forKey: "model"), let key = Secret.read() else {
                     throw SuggestionFailure.configuration
@@ -285,31 +290,64 @@ import AIIntegration
 
     @objc func settings() {
         reset()
-        modal = true
-        defer { modal = false }
-        let model = NSTextField(string: defaults.string(forKey: "model") ?? "")
-        model.placeholderString = "Anthropic 모델 ID"
-        let key = NSSecureTextField(string: "")
-        key.placeholderString = "Anthropic API 키"
-        if prompt("Claude 연결 · api.anthropic.com", fields: [model, key], button: "저장") {
-            guard !model.stringValue.isEmpty, !key.stringValue.isEmpty, Secret.save(key.stringValue) else {
-                let alert = NSAlert(); alert.messageText = "모델과 키를 입력하고 키체인 접근을 확인하세요."; alert.runModal(); return
-            }
-            defaults.set(model.stringValue, forKey: "model")
-            defaults.set("keychain", forKey: "provider")
+        if let window = settingsWindow, window.isVisible {
+            NSApp.activate(ignoringOtherApps: true)
+            window.makeKeyAndOrderFront(nil)
+            return
         }
+        let initial = ConnectionPreferences(
+            mode: .init(rawValue: defaults.string(forKey: "provider") ?? "") ?? .automatic,
+            baseURL: defaults.string(forKey: "openAIBaseURL") ?? "https://api.openai.com/v1",
+            openAIModel: defaults.string(forKey: "openAIModel") ?? "",
+            claudeModel: defaults.string(forKey: "model") ?? "", excluded: excluded)
+        let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 520, height: 380),
+                              styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
+        window.delegate = self
+        window.title = "Light Grammar 설정"
+        window.isReleasedWhenClosed = false
+        window.contentView = NSHostingView(rootView: SettingsView(initial: initial, permission: { request in
+            request ? AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary) : AXIsProcessTrusted()
+        }, save: saveSettings, close: { [weak window] in window?.close() }))
+        window.center()
+        settingsWindow = window
+        NSApp.activate(ignoringOtherApps: true)
+        window.makeKeyAndOrderFront(nil)
     }
 
-    @objc func environmentMode() { reset(); defaults.set("environment", forKey: "provider") }
-    @objc func examples() { reset(); defaults.set("examples", forKey: "provider") }
-    @objc func permission() { _ = AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary) }
-    @objc func toggleApp() {
-        guard let id = NSWorkspace.shared.frontmostApplication?.bundleIdentifier else { return }
-        var apps = excluded
-        if apps.contains(id) { apps.remove(id) } else { apps.insert(id) }
-        defaults.set(Array(apps), forKey: "excluded")
-        reset()
+    func windowWillClose(_ notification: Notification) {
+        if notification.object as? NSWindow === settingsWindow { settingsWindow = nil }
     }
+
+    private func openAIService(_ url: String) throws -> String {
+        "LightGrammar.OpenAI." + (try OpenAICompatible.endpoint(for: url)).absoluteString
+    }
+
+    private func saveSettings(_ draft: ConnectionPreferences, key: String) -> String? {
+        let trim = CharacterSet.whitespacesAndNewlines
+        let url = draft.baseURL.trimmingCharacters(in: trim)
+        if draft.mode == .openai || draft.mode == .keychain {
+            let openAI = draft.mode == .openai
+            let model = (openAI ? draft.openAIModel : draft.claudeModel).trimmingCharacters(in: trim)
+            guard !model.isEmpty else { return "모델 ID를 입력하세요." }
+            let service: String
+            do { service = openAI ? try openAIService(url) : "LightGrammar.Claude" }
+            catch { return "HTTPS Base URL을 입력하세요. 로컬 서버는 HTTP도 사용할 수 있습니다." }
+            if key.isEmpty {
+                guard Secret.read(service: service) != nil else { return "이 연결에 사용할 API 키를 입력하세요." }
+            } else {
+                guard key.rangeOfCharacter(from: .newlines) == nil, Secret.save(key, service: service) else {
+                    return "키를 저장할 수 없습니다. 입력값과 키체인 접근을 확인하세요."
+                }
+            }
+            defaults.set(model, forKey: openAI ? "openAIModel" : "model")
+            if openAI { defaults.set(url, forKey: "openAIBaseURL") }
+        }
+        defaults.set(draft.mode.rawValue, forKey: "provider")
+        defaults.set(draft.excluded.sorted(), forKey: "excluded")
+        reset()
+        return nil
+    }
+
     @objc func pause(_ item: NSMenuItem) {
         paused.toggle()
         reset()

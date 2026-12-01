@@ -1,10 +1,10 @@
 # Light Grammar
 
-macOS 편집기에서 문장 옆 버튼을 눌러 한국어를 영어로 번역하거나 영어를 교정·다듬는 메뉴 막대 앱입니다. AI 공급자는 교체할 수 있으며 첫 실제 어댑터는 Anthropic Messages API를 사용합니다.
+macOS 편집기에서 문장 옆 버튼을 눌러 한국어를 영어로 번역하거나 영어를 교정·다듬는 메뉴 막대 앱입니다. AI 공급자는 교체할 수 있으며 Anthropic Messages와 OpenAI 호환 Chat Completions를 지원합니다.
 
-## 0.0.1 로컬 테스트용 DMG
+## 0.0.2 로컬 테스트용 DMG
 
-`./scripts/package-dmg.sh --local`을 실행하면 `.build/releases/LightGrammar-0.0.1.dmg`와 SHA-256 파일이 생성됩니다. DMG에서 LightGrammar를 Applications로 복사한 뒤 이미지를 추출하고 앱을 실행합니다. 이 버전은 Apple Silicon에서 검증한 로컬 서명 빌드이며 Apple 공증은 후속 릴리스에서 진행합니다.
+`./scripts/package-dmg.sh --local`을 실행하면 `.build/releases/LightGrammar-0.0.2.dmg`와 SHA-256 파일이 생성됩니다. DMG에서 LightGrammar를 Applications로 복사한 뒤 이미지를 추출하고 앱을 실행합니다. 이 버전은 Apple Silicon에서 검증한 로컬 서명 빌드이며 Apple 공증은 후속 릴리스에서 진행합니다.
 
 ## 개발 빌드 실행
 
@@ -15,10 +15,15 @@ Swift 6 도구와 macOS 13 이상을 대상으로 합니다. 이 개발 빌드�
 .build/LightGrammar.app/Contents/MacOS/LightGrammar
 ```
 
-터미널에서 실행하면 셸에 export한 `ANTHROPIC_API_KEY`와 `ANTHROPIC_BASE_URL`을 상속합니다. 기본 URL은 `https://api.anthropic.com`이며 기본 모델은 `claude-haiku-4-5-20251001`입니다. 다른 모델은 `ANTHROPIC_MODEL`로 지정합니다. URL은 HTTPS 기본 주소이며 앱이 `v1/messages`를 덧붙입니다. Finder에서 실행할 때는 메뉴의 **Claude 연결…**에서 Anthropic 모델 ID와 개인 키를 설정할 수 있습니다. 이 설정은 키를 macOS 키체인에 저장합니다. **환경 변수 연결**과 **로컬 예제 모드**로 연결 방식을 전환할 수 있습니다.
+터미널에서 실행하면 셸에 export한 `ANTHROPIC_API_KEY`와 `ANTHROPIC_BASE_URL`을 상속합니다. 기본 URL은 `https://api.anthropic.com`이며 기본 모델은 `claude-haiku-4-5-20251001`입니다. 다른 모델은 `ANTHROPIC_MODEL`로 지정합니다. URL은 HTTPS 기본 주소이며 앱이 `v1/messages`를 덧붙입니다. Finder에서 실행할 때는 **Aa → 설정… → AI 연결**에서 공급자를 선택합니다.
+
+- **OpenAI 호환 API**는 Base URL(예: `https://api.openai.com/v1`), 모델 ID, API 키를 입력합니다. 앱은 Chat Completions 요청에 Bearer 인증을 사용합니다. 로컬 서버에는 루프백 HTTP 주소도 사용할 수 있습니다.
+- **Claude API**는 모델 ID와 API 키를 사용합니다. **Claude 환경 변수**, **로컬 예제**도 같은 창에서 선택할 수 있습니다.
+- API 키는 macOS 키체인에 보관합니다. 같은 연결을 편집할 때는 키 입력란을 비워 기존 키를 유지할 수 있습니다. OpenAI 호환 서버 주소를 변경하면 해당 주소에 맞는 키를 사용합니다.
+
 
 1. 메뉴 막대의 **Aa → 직접 입력…**에서 문장을 입력하면 권한 설정 전에도 추천과 복사를 사용해 볼 수 있습니다.
-2. 다른 앱의 문장을 감지하려면 **Aa → 손쉬운 사용 권한 요청**을 누르고 시스템 설정에서 Light Grammar에 권한을 부여합니다.
+2. 다른 앱의 문장을 감지하려면 **Aa → 설정… → 편집기 → 권한 요청**을 누르고 시스템 설정에서 Light Grammar에 권한을 부여합니다.
 3. TextEdit에서 한글 문장을 입력하고 잠시 멈추거나 영어 문장을 선택합니다. 문장 옆 버튼을 누르면 제안이 열립니다. 교정·다듬기·영어로 모드를 바꿀 수 있습니다. 자동 버튼이 나타나지 않으면 **Aa → 현재 문장 확인**을 사용합니다.
 4. TextEdit에서 범위 쓰기를 지원하면 **적용**이 표시됩니다. 다른 편집기에서는 결과를 **복사**해 사용할 수 있습니다. TextEdit 일반 텍스트에서 직접 적용, 줄바꿈 보존, 한 번의 실행 취소를 확인했습니다. 이번 버전의 편집기 지원 범위는 TextEdit 일반 텍스트이며, 다른 편집기는 후속 요청에 따라 추가합니다.
 
