@@ -115,7 +115,12 @@ class AXTarget: EditorTarget {
 }
 
 enum AXEditor {
-    private static let targets: [String: AXTarget.Type] = [TextEditTarget.bundleID: TextEditTarget.self, SafariTarget.bundleID: SafariTarget.self]
+    private static let targets: [String: AXTarget.Type] = [
+        TextEditTarget.bundleID: TextEditTarget.self,
+        SafariTarget.bundleID: SafariTarget.self,
+        NotesTarget.bundleID: NotesTarget.self,
+        MessagesTarget.bundleID: MessagesTarget.self
+    ]
 
     static var insertCapableAppIDs: Set<String> { Set(targets.filter { $0.value.supportsInsertion }.keys) }
 

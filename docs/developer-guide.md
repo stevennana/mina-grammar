@@ -38,15 +38,15 @@ Pass the same value to the DMG script, which rebuilds the app.
 
 ```sh
 APP_NAME="Steven's Grammar" ./scripts/package-dmg.sh --local
-(cd .build/releases && shasum -a 256 -c "Steven's Grammar-0.0.12.dmg.sha256")
+(cd .build/releases && shasum -a 256 -c "Steven's Grammar-0.0.13.dmg.sha256")
 ```
 
 | Item | Result |
 |---|---|
 | App bundle | `.build/Steven's Grammar.app` |
 | Finder display name and settings title | `Steven's Grammar` and `Steven's Grammar Settings` |
-| Installer | `.build/releases/Steven's Grammar-0.0.12.dmg` |
-| Mounted volume | `Steven's Grammar 0.0.12` |
+| Installer | `.build/releases/Steven's Grammar-0.0.13.dmg` |
+| Mounted volume | `Steven's Grammar 0.0.13` |
 | Image contents | `Steven's Grammar.app` and an Applications shortcut |
 
 These builds share a bundle identity, preferences, and Keychain services. The diagnostic storage directory and bundle ID retain their historical internal identifiers so an upgrade can read existing records and settings. The executable is always `MinaGrammar`. Run one copy at a time and check Accessibility permission after installation. Names cannot contain slashes, colons, or control characters.
@@ -55,7 +55,7 @@ These builds share a bundle identity, preferences, and Keychain services. The di
 
 ```sh
 ./scripts/package-dmg.sh --local
-(cd .build/releases && shasum -a 256 -c MinaGrammar-0.0.12.dmg.sha256)
+(cd .build/releases && shasum -a 256 -c MinaGrammar-0.0.13.dmg.sha256)
 ```
 
 Copy the app to Applications, eject the DMG, and test the installed copy. For a custom name:
@@ -94,3 +94,21 @@ swift scripts/benchmark-popup.swift "$app" 100 --polling
 E2E tests check Safari suggestions and copy, secure/excluded fields, delayed responses, and TextEdit replacement and undo. The clipboard is restored after a successful copy check. Move focus away from password fields before the Tab acceptance test. Benchmark JSON includes p50, p95, maximum, and missing samples for notification and polling paths. Exit code 2 indicates a missed target or sample, and 1 indicates an execution error. [Latency baseline](popup-performance-0.0.7.md) · [Editor test results](safari-e2e-0.0.8.md)
 
 [Architecture](development-design.md) · [Agent instructions](../agent.md) · [README](../README.md)
+
+## Notes and Messages fixtures
+
+These opt-in cases use real local apps and the installed Mina Grammar bundle with the examples provider. Quit Mina Grammar before starting the driver. Prepare only a disposable, unlocked Notes body or a new Messages draft with an empty recipient field. Leave the body focused. The driver checks its identifier and exact content before selection; it never sends a message or deletes a note.
+
+For Notes, enter these five lines with no trailing newline:
+
+```text
+MG test.
+She have sent the report.
+Between.
+She have sent the report.
+End.
+```
+
+Run `./scripts/test-editors.sh /Applications/MinaGrammar.app --notes`. The expected result is one Tab replacement at the second occurrence followed by a single undo that restores all five lines.
+
+For Messages, use the single unsent line `MG test. She have sent the report. End.` and run `./scripts/test-editors.sh /Applications/MinaGrammar.app --messages`. This checks copy-only behavior under an explicit Insert preference, verifies the clipboard, restores it, and compares the complete draft.

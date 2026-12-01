@@ -51,6 +51,7 @@ struct FixtureWindow {
     let pid: pid_t
     let root: AXUIElement
     let title: String
+    private var preparedField: AXUIElement?
     init(appID: String, title: String) throws {
         self.title = title
         let app = try until("Fixture did not acquire focus: " + title, seconds: 12) { () -> NSRunningApplication? in
@@ -62,7 +63,18 @@ struct FixtureWindow {
         pid = app.processIdentifier
         root = AXUIElementCreateApplication(pid)
     }
+    init(app: NSRunningApplication, field: AXUIElement) {
+        pid = app.processIdentifier
+        root = AXUIElementCreateApplication(pid)
+        title = ""
+        preparedField = field
+    }
     func check() throws {
+        if let preparedField {
+            guard NSWorkspace.shared.frontmostApplication?.processIdentifier == pid,
+                  let current = field, CFEqual(current, preparedField) else { throw TestFailure("Prepared field lost focus") }
+            return
+        }
         guard NSWorkspace.shared.frontmostApplication?.processIdentifier == pid,
               let window = element(attr(root, kAXFocusedWindowAttribute)),
               (attr(window, kAXTitleAttribute) as? String)?.contains(title) == true else {

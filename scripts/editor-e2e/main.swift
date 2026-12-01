@@ -177,8 +177,11 @@ func textEditCase(_ app: InstalledApp, directory: URL, actions: String = "both")
 }
 
 func run() throws {
-    let live = CommandLine.arguments.count == 4 && CommandLine.arguments[3] == "--live"
-    guard CommandLine.arguments.count == 3 || live else { throw TestFailure("Expected bundle, fixture template and optional --live") }
+    let option = CommandLine.arguments.count == 4 ? CommandLine.arguments[3] : ""
+    let live = option == "--live"
+    guard CommandLine.arguments.count == 3 || (CommandLine.arguments.count == 4 && ["--live", "--notes", "--messages"].contains(option)) else {
+        throw TestFailure("Expected bundle, fixture template and optional --live, --notes or --messages")
+    }
     guard AXIsProcessTrusted() else { throw TestFailure("Driver requires Accessibility permission") }
     guard NSRunningApplication.runningApplications(withBundleIdentifier: "com.stevennana.LightGrammar").isEmpty else {
         throw TestFailure("Quit Mina Grammar before running the isolated example session.")
@@ -188,6 +191,10 @@ func run() throws {
     let dir = FileManager.default.temporaryDirectory.appendingPathComponent("MinaGrammar-E2E-" + UUID().uuidString)
     try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
     defer { try? FileManager.default.removeItem(at: dir) }
+    if option == "--notes" || option == "--messages" {
+        try preparedAppleEditor(bundle: bundle, directory: dir, notes: option == "--notes")
+        return
+    }
     if live {
         let configured = UserDefaults(suiteName: "com.stevennana.LightGrammar")?.string(forKey: "provider") ?? "automatic"
         let mode = configured == "automatic" ? "environment" : configured
@@ -237,7 +244,7 @@ var report: [String: Any] = ["passed": failure == nil, "cases": results, "os": P
 if CommandLine.arguments.count >= 2, let bundle = Bundle(url: URL(fileURLWithPath: CommandLine.arguments[1])) {
     report["version"] = bundle.object(forInfoDictionaryKey: "CFBundleShortVersionString")
 }
-for id in ["com.apple.Safari", "com.apple.TextEdit"] {
+for id in ["com.apple.Safari", "com.apple.TextEdit", "com.apple.Notes", "com.apple.MobileSMS"] {
     if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) {
         report[id] = Bundle(url: url)?.object(forInfoDictionaryKey: "CFBundleShortVersionString")
     }

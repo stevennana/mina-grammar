@@ -7,6 +7,8 @@ Editor compatibility baseline 0.0.8; user permissions added in 0.0.10. Record go
 | ID and tested surface | Goal | Evidence and remaining limit | Revisit when |
 |---|---|---|---|
 | TE-01 · TextEdit 1.20 plain text | Partial replacement with one undo | Tab changed only the second duplicate sentence and undo restored it. Rich documents remain outside the claim. | Re-run on changes to the shared editing contract. [Evidence](safari-e2e-0.0.8.md) |
+| NT-01 · Notes 4.12.7, note body | Replace a sentence and undo without changing neighbors | On macOS 15.6.1 the installed app replaced the second of two matching sentences with Tab and restored the complete multiline note with one undo. Only the note body is eligible; selections containing an attachment placeholder cannot be applied. | Test mixed formatting, checklists, tables, and attachment editing separately. |
+| MS-01 · Messages 14.0, unsent draft | Read and copy; investigate a verified editing path | The message body exposed read and selection. AXSelectedText was reported non-settable; a direct write returned success but left the text unchanged. The installed card offered C and copied the expected correction even with Insert selected. A separate native Cmd-V experiment on a recipient-free synthetic draft replaced exactly the selection and Cmd-Z restored it. Clipboard-mediated writes are not enabled in the product. | Qualify another edit path with range, single Undo, clipboard integrity, draft identity, and zero sends before promotion. |
 | SF-01 · Safari 18.6 textarea/basic contenteditable | Maintain copy and qualify writes per surface | Both passed read, character placement, suggestion, and copy. An AX success status did not establish a working write. | Promote textarea writes only after DOM, input event, neighbors, and undo pass. [Probe](editor-e2e-feasibility.md) |
 | CH-01 · Chrome 158 normal launch | Capture without user configuration | The focused input was unavailable. AXRole-first is a community result awaiting local verification. | Compare cold starts with direct and AXRole-first reads. [Plan](editor-expansion-plan.md) |
 | CH-02 · Chrome 158 forced renderer AX | Repeat conditional copy support | Textarea had character bounds. Contenteditable used the field edge. Both copied. Direct writes remain unapproved. | Record normal launch separately. A geometry fix promotes only geometry. [Evidence](editor-e2e-feasibility.md) |
@@ -23,6 +25,7 @@ Keep the previous decision and evidence when updating the table. Record date, ap
 | 2026-12-01 / 0.0.7 | SF-01, CH-01/02, VS-01 | Initial probes showed independent outcomes for reading, exact placement, and writing. Retain each unachieved goal. [Results](editor-e2e-feasibility.md) |
 | 2026-12-01 / 0.0.8 | SF-01 | Exploratory copy success promoted to installed regression. Write limitation retained. [Results](safari-e2e-0.0.8.md) |
 | 2026-12-01 / 0.0.8 | TE-01 | Direct apply remained supported after Safari integration. Tab and undo passed. |
+| 2026-12-01 / 0.0.13 | NT-01, MS-01 | Promoted plain Notes body replacement; Messages remains copy-only by default. See the opt-in [installed test procedure](developer-guide.md#notes-and-messages-fixtures). |
 
 ## From observations to runtime policy
 

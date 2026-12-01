@@ -6,6 +6,7 @@ public struct LocalAppPolicies {
     // These are defaults for tested hosts, independent of per-field write capability.
     private static let compatibilityDefaults: [String: AppActions] = [
         SafariTarget.bundleID: .copy,
+        MessagesTarget.bundleID: .copy,
         "com.google.Chrome": .copy,
         "com.microsoft.VSCode": .copy
     ]
