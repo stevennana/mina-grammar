@@ -1,6 +1,7 @@
 import AppKit
 import ApplicationServices
 import Domain
+import Application
 
 private func attribute(_ element: AXUIElement, _ name: String) -> CFTypeRef? {
     var value: CFTypeRef?
@@ -8,17 +9,43 @@ private func attribute(_ element: AXUIElement, _ name: String) -> CFTypeRef? {
     return value
 }
 
-public struct EditTarget {
+class AXTarget: EditorTarget {
     let element: AXUIElement
-    fileprivate let document: String
-    fileprivate let selection: CFRange
-    fileprivate let range: NSRange
+    let document: String
+    let selection: CFRange
+    let range: NSRange
     public let text: String
-    public let appID: String
+    required init(element: AXUIElement, document: String, selection: CFRange, range: NSRange, text: String) {
+        self.element = element
+        self.document = document
+        self.selection = selection
+        self.range = range
+        self.text = text
+    }
+
+    class func capture(from root: AXUIElement) -> AXTarget? {
+        guard let raw = attribute(root, kAXFocusedUIElementAttribute), CFGetTypeID(raw) == AXUIElementGetTypeID() else { return nil }
+        let element = raw as! AXUIElement
+        guard let role = attribute(element, kAXRoleAttribute) as? String,
+              [kAXTextFieldRole, kAXTextAreaRole, kAXComboBoxRole].contains(role),
+              attribute(element, kAXSubroleAttribute) as? String != kAXSecureTextFieldSubrole,
+              let value = attribute(element, kAXSelectedTextRangeAttribute), CFGetTypeID(value) == AXValueGetTypeID() else { return nil }
+        var selection = CFRange()
+        guard AXValueGetValue(value as! AXValue, .cfRange, &selection),
+              let text = attribute(element, kAXValueAttribute) as? String,
+              let range = Sentence.range(in: text, selection: NSRange(location: selection.location, length: selection.length)) else { return nil }
+        let candidate = (text as NSString).substring(with: range)
+        guard !candidate.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+        return self.init(element: element, document: text, selection: selection, range: range, text: candidate)
+    }
+
+    var canApply: Bool { false }
+    func apply(_ replacement: String, excluding: Set<String>) -> Bool { false }
     public var selected: Bool { selection.length > 0 }
 
-    public func matches(_ other: Self) -> Bool {
-        CFEqual(element, other.element) && document.utf16.elementsEqual(other.document.utf16) && range == other.range &&
+    public func matches(_ other: any EditorTarget) -> Bool {
+        guard let other = other as? AXTarget else { return false }
+        return CFEqual(element, other.element) && document.utf16.elementsEqual(other.document.utf16) && range == other.range &&
         selection.location == other.selection.location && selection.length == other.selection.length
     }
 
@@ -49,45 +76,21 @@ public struct EditTarget {
     }
 }
 
-public enum Editor {
-    public static func capture(excluding: Set<String>) -> EditTarget? {
+enum AXEditor {
+    private static let targets: [String: AXTarget.Type] = [TextEditTarget.bundleID: TextEditTarget.self]
+
+    public static func capture(excluding: Set<String>) -> AXTarget? {
         guard AXIsProcessTrusted(), let app = NSWorkspace.shared.frontmostApplication,
               let id = app.bundleIdentifier, !excluding.contains(id), app.processIdentifier != ProcessInfo.processInfo.processIdentifier else { return nil }
         let root = AXUIElementCreateApplication(app.processIdentifier)
         AXUIElementSetMessagingTimeout(root, 0.15)
-        guard let raw = attribute(root, kAXFocusedUIElementAttribute), CFGetTypeID(raw) == AXUIElementGetTypeID() else { return nil }
-        let element = raw as! AXUIElement
-        guard let role = attribute(element, kAXRoleAttribute) as? String,
-              [kAXTextFieldRole, kAXTextAreaRole, kAXComboBoxRole].contains(role),
-              attribute(element, kAXSubroleAttribute) as? String != kAXSecureTextFieldSubrole,
-              let value = attribute(element, kAXSelectedTextRangeAttribute), CFGetTypeID(value) == AXValueGetTypeID() else { return nil }
-        var selection = CFRange()
-        guard AXValueGetValue(value as! AXValue, .cfRange, &selection),
-              let text = attribute(element, kAXValueAttribute) as? String,
-              let range = Sentence.range(in: text, selection: NSRange(location: selection.location, length: selection.length)) else { return nil }
-        let candidate = (text as NSString).substring(with: range)
-        guard !candidate.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
-        return EditTarget(element: element, document: text, selection: selection, range: range, text: candidate, appID: id)
+        let adapter = targets[id] ?? AXTarget.self
+        return adapter.capture(from: root)
     }
 
-    public static func canApply(_ target: EditTarget) -> Bool {
-        guard target.appID == "com.apple.TextEdit" else { return false }
-        return [kAXSelectedTextRangeAttribute, kAXSelectedTextAttribute].allSatisfy {
-            var writable = DarwinBoolean(false)
-            return AXUIElementIsAttributeSettable(target.element, $0 as CFString, &writable) == .success && writable.boolValue
-        }
-    }
+}
 
-    public static func apply(_ replacement: String, to target: EditTarget, excluding: Set<String>) -> Bool {
-        guard let current = capture(excluding: excluding), current.matches(target), canApply(target) else { return false }
-        var span = CFRange(location: target.range.location, length: target.range.length)
-        guard let value = AXValueCreate(.cfRange, &span),
-              AXUIElementSetAttributeValue(target.element, kAXSelectedTextRangeAttribute as CFString, value) == .success,
-              let selected = capture(excluding: excluding), CFEqual(selected.element, target.element),
-              selected.range == target.range, selected.document.utf16.elementsEqual(target.document.utf16) else { return false }
-        return AXUIElementSetAttributeValue(target.element, kAXSelectedTextAttribute as CFString, replacement as CFString) == .success
-    }
-
+public enum LocalGrammarChecker {
     public static func issue(in text: String) -> NSRange? {
         var count = 0
         let matches = NSSpellChecker.shared.check(text, range: NSRange(location: 0, length: (text as NSString).length),

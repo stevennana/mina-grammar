@@ -1,15 +1,16 @@
 import AppKit
+import Application
 import ApplicationServices
 
 /// Observe the focused editor. Editors that omit AX notifications use periodic reads.
-public final class EditorMonitor {
+public final class EditorMonitor: EditorAccess {
     private var pid: pid_t?
     private var observer: AXObserver?
     private var field: AXUIElement?
     private var notificationsComplete = false
     private var dirty = true
     private var checked = Date.distantPast
-    private var cached: EditTarget?
+    private var cached: AXTarget?
     private let events = [kAXValueChangedNotification, kAXSelectedTextChangedNotification]
 
     public init() {}
@@ -25,7 +26,11 @@ public final class EditorMonitor {
         notificationsComplete = false
     }
 
-    public func snapshot(excluding: Set<String>) -> EditTarget? {
+    public func capture(excluding: Set<String>) -> (any EditorTarget)? {
+        AXEditor.capture(excluding: excluding)
+    }
+
+    public func snapshot(excluding: Set<String>) -> (any EditorTarget)? {
         guard AXIsProcessTrusted(), let app = NSWorkspace.shared.frontmostApplication,
               let id = app.bundleIdentifier, !excluding.contains(id),
               app.processIdentifier != ProcessInfo.processInfo.processIdentifier else { stop(); return nil }
@@ -48,7 +53,7 @@ public final class EditorMonitor {
         if dirty || Date().timeIntervalSince(checked) >= (notificationsComplete ? 2 : 0.5) {
             checked = Date()
             dirty = false
-            cached = Editor.capture(excluding: excluding)
+            cached = AXEditor.capture(excluding: excluding)
             observeField(cached?.element)
         }
         return cached

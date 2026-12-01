@@ -8,12 +8,14 @@ import AIIntegration
 
 @MainActor final class App: NSObject, NSApplicationDelegate {
     let overlay = Overlay()
-    let monitor = EditorMonitor()
+    let editor: any EditorAccess
+
+    init(editor: any EditorAccess) { self.editor = editor }
     let session = SuggestionSession()
     let defaults = UserDefaults.standard
     var status: NSStatusItem!
     var timer: Timer?
-    var tracked: EditTarget?
+    var tracked: (any EditorTarget)?
     var settled = Date()
     var badgeMode: WritingMode?
     var issue: NSRange?
@@ -68,7 +70,7 @@ import AIIntegration
         guard !modal, !paused else { return }
         // A manually entered source is independent of the frontmost editor.
         if showingCard && tracked == nil { return }
-        guard let now = monitor.snapshot(excluding: excluded) else {
+        guard let now = editor.snapshot(excluding: excluded) else {
             if tracked != nil { reset() }
             return
         }
@@ -81,7 +83,7 @@ import AIIntegration
         guard !dismissed, Date().timeIntervalSince(settled) >= 0.5 else { return }
         if badgeMode == nil {
             let automatic = WritingMode.automatic(now.text)
-            if automatic == .correct { issue = Editor.issue(in: now.text) }
+            if automatic == .correct { issue = LocalGrammarChecker.issue(in: now.text) }
             if automatic == .translate || issue != nil { badgeMode = automatic }
             else if now.selected { badgeMode = .refine }
             else { dismissed = true; return }
@@ -106,7 +108,7 @@ import AIIntegration
 
     @objc func current() {
         guard !paused else { return }
-        guard let target = Editor.capture(excluding: excluded) else { manual(); return }
+        guard let target = editor.capture(excluding: excluded) else { manual(); return }
         reset()
         tracked = target
         let mode = WritingMode.automatic(target.text)
@@ -119,7 +121,7 @@ import AIIntegration
 
     func begin(source: String, mode: WritingMode, rect: CGRect) {
         if let target = tracked {
-            guard let now = Editor.capture(excluding: excluded), target.matches(now) else { reset(); return }
+            guard let now = editor.capture(excluding: excluded), target.matches(now) else { reset(); return }
         }
         showingCard = true
         dismissed = false
@@ -133,10 +135,10 @@ import AIIntegration
         func show(_ output: String?, _ message: String?) {
             let target = tracked
             var apply: (() -> Void)?
-            if let target, let output, Editor.canApply(target) {
+            if let target, let output, target.canApply {
                 apply = { [weak self] in
                     guard let self, self.showingCard else { return }
-                    if Editor.apply(output, to: target, excluding: self.excluded) { close() }
+                    if target.apply(output, excluding: self.excluded) { close() }
                     else { close(); NSSound.beep() }
                 }
             }
@@ -164,7 +166,7 @@ import AIIntegration
         } catch { show(nil, error.localizedDescription); return }
         session.start(source, mode: mode, provider: provider) { [self] result in
             if let target = tracked {
-                guard let now = Editor.capture(excluding: excluded), target.matches(now) else { reset(); return }
+                guard let now = editor.capture(excluding: excluded), target.matches(now) else { reset(); return }
             }
             switch result {
             case .success(let output): show(output, nil)
@@ -231,7 +233,7 @@ import AIIntegration
         paused.toggle()
         reset()
         timer?.invalidate()
-        monitor.stop()
+        editor.stop()
         if !paused { schedule() }
         item.title = paused ? "재개" : "일시정지"
     }
@@ -247,7 +249,7 @@ if CommandLine.arguments.contains("--accessibility-status") {
 MainActor.assumeIsolated {
     let application = NSApplication.shared
     application.setActivationPolicy(.accessory)
-    let delegate = App()
+    let delegate = App(editor: EditorMonitor())
     application.delegate = delegate
     withExtendedLifetime(delegate) { application.run() }
 }

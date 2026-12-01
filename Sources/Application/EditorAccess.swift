@@ -1,0 +1,18 @@
+import Foundation
+
+/// An editor-owned snapshot. The adapter controls identity, geometry and replacement.
+public protocol EditorTarget {
+    var text: String { get }
+    var selected: Bool { get }
+    var fieldFrame: CGRect? { get }
+    func matches(_ other: any EditorTarget) -> Bool
+    func anchor(relativeRange: NSRange?) -> CGRect?
+    var canApply: Bool { get }
+    func apply(_ replacement: String, excluding: Set<String>) -> Bool
+}
+
+public protocol EditorAccess {
+    func snapshot(excluding: Set<String>) -> (any EditorTarget)?
+    func capture(excluding: Set<String>) -> (any EditorTarget)?
+    func stop()
+}
