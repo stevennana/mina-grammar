@@ -1,36 +1,36 @@
-# 0.0.7 팝업 반응 시간 검증
+# Popup latency verification for 0.0.7
 
-2026-12-01 · M3 Pro, 18 GiB · macOS 15.6.1 (24G90) · TextEdit 1.20 · Apple Silicon 로컬 서명 DMG 설치본. DMG SHA-256은 `a3de8a0269438ba3ef1ee54cbed59f6cd14c3369bf9e0d1408baddbd3ed4d201`이다.
+2026-12-01 · M3 Pro, 18 GiB · macOS 15.6.1 (24G90) · TextEdit 1.20 · installed Apple Silicon local signed DMG. The historical image's SHA-256 was `a3de8a0269438ba3ef1ee54cbed59f6cd14c3369bf9e0d1408baddbd3ed4d201`.
 
-## 방법
+## Method
 
-[측정 도구](../scripts/benchmark-popup.swift)가 1,000 UTF-16 코드 단위 이내의 합성 문서에서 같은 한글 문장과 다음 영어 문장 사이로 커서를 이동한다. 추천 버튼은 실제 Accessibility press 동작으로 누른다. 지연을 둔 로컬 예제 공급자를 사용해 로딩 중 커서를 이동한다. 공급자 응답 대기와 인터넷 상태는 세 UI 시간에 포함되지 않는다.
+The [benchmark](../scripts/benchmark-popup.swift) moves the caret between a Korean sentence and the next English line in a synthetic document shorter than 1,000 UTF-16 units. It presses the real Accessibility button and leaves while a delayed local example is loading. Network and provider completion time are outside the three UI intervals.
 
-앱 내부의 분석 시작 및 핸들러 시각과, 외부 드라이버의 동작 직전 시각 및 WindowServer가 보고하는 플로팅 패널의 생성·크기 변경·소멸을 같은 단조 시계로 연결했다. 외부 관찰은 약 4ms 간격 재조회 및 조회 자체의 비용을 포함한다. 실제 디스플레이 픽셀을 촬영하거나 물리 마우스 입력 지연을 측정한 값은 아니다.
+The app records analysis and handler entry with a monotonic clock. An external driver uses the same clock immediately before actions and when it observes WindowServer panel creation, size change, or disappearance. Rechecking roughly every 4 ms includes the query cost. These are window-system observations rather than physical mouse or pixel-camera measurements.
 
-일반 AX 알림 활성과 알림을 등록하지 않는 강제 폴링을 별도 프로세스에서 각각 100회 실행했다. p95는 정렬한 표본의 95번째 값이다. 진단 로그와 독립된 선택적 계측이며 이벤트 종류와 시각만 출력한다.
+Native notifications and forced polling ran in separate app processes for 100 cycles each. The p95 is the 95th sorted sample. Optional timing output contains only event kinds and timestamps and is separate from diagnostics.
 
-| 경로 | 측정 구간 | 표본 | p50 ms | p95 ms | 최대 ms | p95 목표 ms |
+| Path | Interval | Samples | p50 ms | p95 ms | Max ms | p95 target ms |
 |---|---|---:|---:|---:|---:|---:|
-| AX 알림 | 분석 시작 → 버튼 표시 | 100 | 29.5 | 43.0 | 47.3 | 150 |
-| AX 알림 | 버튼 누르기 → 로딩 카드 표시 | 100 | 49.1 | 61.8 | 69.5 | 100 |
-| AX 알림 | 커서 이탈 → 카드 숨김 | 100 | 24.9 | 40.6 | 44.9 | 100 |
-| AX 알림 | 커서 진입 → 버튼 표시 (안정화 포함) | 100 | 667.6 | 686.7 | 863.2 | — |
-| AX 알림 | AX 알림 수신 → 숨김 | 100 | 23.7 | 39.4 | 43.7 | — |
-| AX 알림 | 클릭 핸들러 진입 → 로딩 표시 | 100 | 49.1 | 61.8 | 69.5 | — |
-| 폴링 | 분석 시작 → 버튼 표시 | 100 | 34.3 | 48.5 | 50.1 | 150 |
-| 폴링 | 버튼 누르기 → 로딩 카드 표시 | 100 | 48.4 | 64.5 | 69.7 | 100 |
-| 폴링 | 커서 이탈 → 카드 숨김 | 100 | 37.0 | 60.8 | 81.1 | 100 |
-| 폴링 | 커서 진입 → 버튼 표시 (안정화 포함) | 100 | 1253.6 | 1269.9 | 1282.8 | — |
-| 폴링 | 폴링 샘플 시작 → 숨김 | 95 | 31.5 | 45.4 | 46.2 | — |
-| 폴링 | 클릭 핸들러 진입 → 로딩 표시 | 100 | 48.4 | 64.4 | 69.6 | — |
+| AX notification | Analysis to badge | 100 | 29.5 | 43.0 | 47.3 | 150 |
+| AX notification | Press to loading card | 100 | 49.1 | 61.8 | 69.5 | 100 |
+| AX notification | Caret departure to hidden | 100 | 24.9 | 40.6 | 44.9 | 100 |
+| AX notification | Caret entry to badge, including stabilization | 100 | 667.6 | 686.7 | 863.2 | — |
+| AX notification | AX callback to hidden | 100 | 23.7 | 39.4 | 43.7 | — |
+| AX notification | Press handler to loading | 100 | 49.1 | 61.8 | 69.5 | — |
+| Polling | Analysis to badge | 100 | 34.3 | 48.5 | 50.1 | 150 |
+| Polling | Press to loading card | 100 | 48.4 | 64.5 | 69.7 | 100 |
+| Polling | Caret departure to hidden | 100 | 37.0 | 60.8 | 81.1 | 100 |
+| Polling | Caret entry to badge, including stabilization | 100 | 1253.6 | 1269.9 | 1282.8 | — |
+| Polling | Polling sample start to hidden | 95 | 31.5 | 45.4 | 46.2 | — |
+| Polling | Press handler to loading | 100 | 48.4 | 64.4 | 69.6 | — |
 
-핵심 세 구간은 두 경로 모두 100/100회 관찰했고 목표를 통과했다. 폴링의 내부 샘플 시작이 커서 이동보다 빨랐을 수 있는 회차는 내부 보조 지표에서 제외했다. 커서 이동부터 숨김까지의 외부 측정에는 해당 회차도 포함한다.
+All three primary intervals passed with 100/100 samples per path. Five polling callbacks may have started before the driver's caret movement. Those samples were omitted only from the supplementary callback interval, and remained in the external departure measurement.
 
-예비 시험에서 알림을 차단하면 카드가 뜬 상태에서도 250ms 타이머와 500ms 캐시가 남아 이탈→숨김 p95가 694.8ms였다(10회). 수정 후에는 알림을 충분히 받을 수 없는 편집기에 카드가 열린 동안에만 40ms 주기로 대상 스냅샷을 갱신한다. 닫기·취소 후에는 평소 주기로 복귀한다. 입력 안정화 500ms와 대기 상태의 관찰 주기를 포함한 사용자 체감 대기 시간은 표의 커서 진입 행과 같다.
+In a preliminary ten-run test, the 250 ms idle timer and 500 ms cache were still active on an open card when notifications were unavailable. Departure-to-hide p95 was 694.8 ms. The fix refreshes the snapshot every 40 ms only while a card is visible in an editor that needs polling. Closing or cancellation restores idle cadence. The caret-entry rows include input stabilization and idle detection.
 
-## 복귀 및 설치본 회귀
+## Recovery and installed regression
 
-사용자 선택에 따라 현재 Mac의 잠금·절전·손쉬운 사용 권한 설정은 변경하지 않았다. 앱 통합 테스트에서 로딩·결과 표시 상태 각각에 잠금과 절전 알림을 주입하고, 복귀 후 이전 요청이 무효이며 새 대상을 안정화 대기부터 다시 관찰하는지 확인했다. 잠금과 절전이 겹친 경우 마지막 중단 사유가 해제될 때까지 타이머가 멈췄다. 편집기 포트가 권한 없음·재허용을 반환하도록 해 인라인 세션 종료, 권한 오류 기록, 새 대상 재관찰, 권한 없는 동안 직접 입력 제출 경로의 제안 생성을 확인했다. 이 결과는 실기기 전원 상태와 TCC 변경에 대한 측정이 아니다.
+The user chose to keep the actual Mac lock, sleep, and Accessibility settings unchanged. Integration tests injected lock and sleep notifications in loading and ready states. Old requests became invalid and a new location started in settling state. With overlapping causes, the timer remained stopped until all were cleared. A fake editor port simulated permission withdrawal and restoration. It verified inline dismissal, permission diagnostics, fresh observation, and manual suggestion generation without editor permission. These results do not measure actual system power or privacy-setting transitions.
 
-설치본 UI에서 합성 TextEdit 문서로 로컬 예제 공급자의 첫 오류→재시도 성공, 기본 문체 상속, 번역·교정·다듬기 각각의 Tab 적용과 ⌘Z 복원을 확인했다. 진단 탭에서 내보낸 JSONL은 헤더 한 줄과 동일 작업의 실패·복구 두 줄로 파싱됐고 원문과 제안문은 포함되지 않았다. 실제 공급자 호출은 자동 테스트로 별도 검증했으며 22개 테스트가 통과했다.
+Installed UI checks covered one injected failure and successful retry, inherited style, translation/correction/refinement, Tab acceptance, and undo. An exported JSONL parsed as one header and failure/success attempts under the same operation. Twenty-two automated tests passed, including live providers.

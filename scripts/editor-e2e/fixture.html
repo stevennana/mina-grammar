@@ -1,13 +1,13 @@
-<!doctype html><html lang="ko"><meta charset="utf-8"><title>Light Grammar test</title>
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Mina Grammar test</title>
 <style>
 body { font: 18px system-ui; padding: 12px; min-height: 250vh }
 #field { display: block; font: 18px system-ui; padding: 8px; width: 480px; }
 </style>
-<h1>Light Grammar E2E</h1><main></main><label>Next <input id="other"></label>
+<h1>Mina Grammar E2E</h1><main></main><label>Next <input id="other"></label>
 <script>
 const kind = '__KIND__';
 document.title = decodeURIComponent(location.pathname.split('/').pop());
-const phrase = '금요일까지 초안 공유해 주실 수 있을까요?';
+const phrase = '\u{AE08}\u{C694}\u{C77C}\u{AE4C}\u{C9C0} \u{CD08}\u{C548} \u{ACF5}\u{C720}\u{D574} \u{C8FC}\u{C2E4} \u{C218} \u{C788}\u{C744}\u{AE4C}\u{C694}?';
 const lines = ['Before 🙂.', phrase, 'Between.', phrase, 'After.'];
 const field = document.createElement(kind === 'rich' ? 'div' : kind === 'secure' ? 'input' : 'textarea');
 field.id = 'field';

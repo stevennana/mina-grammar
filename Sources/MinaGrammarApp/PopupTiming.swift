@@ -9,6 +9,6 @@ enum PopupTiming {
     static func end(_ event: Event, since start: UInt64?) {
         guard let start else { return }
         let end = DispatchTime.now().uptimeNanoseconds
-        FileHandle.standardError.write(Data("LG_TIMING \(event.rawValue) \(start) \(end)\n".utf8))
+        FileHandle.standardError.write(Data("MG_TIMING \(event.rawValue) \(start) \(end)\n".utf8))
     }
 }

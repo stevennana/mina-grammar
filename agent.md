@@ -1,33 +1,35 @@
-# Light Grammar 코딩 에이전트 가이드
+# Mina Grammar coding agent guide
 
-## 작업을 시작할 때
+## Start here
 
-[VERSION](VERSION), `git status -sb`, 관련 구현 및 [개발 로드맵](docs/development-roadmap.md)을 확인한다. 사용자 변경을 보존하고, 기능의 현재 지원 여부는 [편집기 지원 대장](docs/editor-support-register.md)과 버전별 **실측 기록**을 기준으로 판단한다. 계획 문서의 목표와 실제 통과한 동작을 구별한다.
+Read [VERSION](VERSION), check `git status -sb`, inspect the relevant code and [roadmap](docs/development-roadmap.md). Preserve the user's changes. Check the [editor support register](docs/editor-support-register.md) and versioned E2E evidence before claiming a capability. Distinguish planned behavior from observed results.
 
-## 변경 위치를 고르는 법
+Use **Mina Grammar** for the product and **MinaGrammar** for its executable. Write repository documentation, code comments, examples, release notes, and product UI in English. Korean belongs in conversation with the user. Preserve Korean input support, Unicode test coverage, and user-authored content.
 
-| 모듈 | 여기에 둘 변경 |
+## Choose the change boundary
+
+| Module | Responsibility |
 |---|---|
-| Domain | 문장과 UTF-16 범위, 작업 모드, 문체 프로필과 상속 규칙 |
-| Application | 편집기·공급자 포트, 요청 조합, 세션 소유권과 취소, 위치·복구·진단 정책 |
-| MacIntegration | AX 관찰·편집, 앱별 대상 판별, 위치·부분 교체, 키체인과 로컬 저장소 |
-| AIIntegration | 공급자별 URL·인증·메시지 형식·응답 검증·오류 변환 |
-| Presentation | 추천 버튼·카드·설정 창, 가능한 동작의 표시, 사용자의 명령 전달 |
-| LightGrammarApp | 구체 구현 조립, 메뉴와 앱 수명주기 연결 |
-| scripts | 앱/DMG 패키징, 설치본 편집기 E2E 및 성능 측정 |
+| Domain | Sentences, UTF-16 ranges, modes, style profiles, and inheritance |
+| Application | Editor/provider ports, request construction, session ownership and cancellation, placement, recovery, and diagnostics policy |
+| Presentation | Badges, cards, settings, available actions, and user intent |
+| MacIntegration | AX observation and editing, editor eligibility, geometry, shortcuts, Keychain, and local stores |
+| AIIntegration | Provider endpoints, authentication, wire encoding, response validation, and error mapping |
+| MinaGrammarApp | Concrete assembly, status menu, app lifecycle, and coordination |
+| scripts | Bundle/DMG packaging, installed-app E2E, and latency measurements |
 
-새 편집기의 AX 초기화·좌표 보정·쓰기 예외는 해당 어댑터에 둔다. 공통 팝업은 대상 위치와 적용 가능 여부를 사용한다. 새 공급자는 공통 추천 요청을 받아 자기 API로 변환한다. [편집기 확장 계약](docs/editor-expansion-plan.md) · [레이어 설계](docs/development-design.md)
+Keep editor-specific initialization, geometry fixes, and write behavior in the adapter. The card consumes location and capabilities. A provider translates the same suggestion request into its own API. [Architecture](docs/development-design.md) · [Editor expansion contract](docs/editor-expansion-plan.md)
 
-## 동작을 보존하는 기준
+## Preserve these behaviors
 
-- 추천은 사용자의 명시적 호출로 시작한다. 비밀번호 필드와 제외 앱은 본문 읽기 전에 걸러낸다. 키·원문·제안·문체 지시문·서버 주소를 로그에 기록하지 않는다.
-- 추천과 액션은 요청 당시의 편집 세션에 속한다. 이탈·취소 뒤 도착한 응답은 폐기한다. 쓰기 직전에 원문·범위를 재확인하고, 불확실한 쓰기를 자동 반복하지 않는다.
-- 직접 적용은 실제 편집기에서 범위 교체·주변 줄 보존·⌘Z가 확인된 경로에 연다. Safari 복사 전용 카드에는 C가 표시되며 Tab은 브라우저로 전달된다. 전체 기능을 제공하는 카드에는 기능 약어를 생략한다.
-- 앱별 문체는 편집 대상의 출처 앱으로 결정한다. 사용자 설정 변경은 저장 시 반영한다. [팝업 수명주기](docs/popup-lifecycle.md) · [문체 설계](docs/writing-style-profiles.md) · [진단 정책](docs/error-reporting.md)
+- An explicit action starts an AI request. Reject protected fields and excluded apps before reading the body. Keep text, results, style instructions, keys, and endpoint addresses out of diagnostic logs.
+- Bind a suggestion and its actions to the originating session. Discard late responses after departure or dismissal. Recheck identity, range, and text before a write. An uncertain write must never be retried automatically.
+- Enable Apply only for tested replacement paths with surrounding text preservation and single-step undo. Safari copy-only cards show C and leave Tab to the browser. Full-capability cards omit the marker.
+- Resolve per-app style from the captured editor. Save preferences on explicit confirmation and use a snapshot for the open card. [Popup lifecycle](docs/popup-lifecycle.md) · [Styles](docs/writing-style-profiles.md) · [Diagnostics](docs/error-reporting.md)
 
-## 검증하고 전달할 때
+## Verify and deliver
 
-1. 관련 타깃을 빌드하고 `swift test --disable-xctest`를 실행한다. 실제 공급자 시험은 연결 자격과 해당 호출이 허용된 경우 합성 문장으로 수행한다.
-2. UI 동작은 패키징한 앱의 정상 진입점에서 검증한다. Safari 추천·복사와 TextEdit Tab·Undo는 `./scripts/test-editors.sh "/Applications/LightGrammar.app"`로 재현한다. 위치·수명주기·폴링을 바꾸면 기존 성능 기준과 대조한다. [빌드 및 검증 명령](docs/developer-guide.md)
-3. 편집기 지원 범위가 바뀌면 버전·실행 조건·한계·재시험 조건을 대장에 남긴다. 결과에는 실제 실행한 시험, 관찰한 값과 미검증 항목을 구분한다.
-4. 로컬 빌드는 `APP_NAME`으로 표시명과 DMG 이름을 바꿀 수 있다. 설정·키체인·도구의 호환성을 위해 번들 ID와 Swift 실행 파일 이름은 안정적으로 유지한다. 비밀값·개인 환경 파일·생성한 앱·DMG는 커밋에서 제외한다.
+1. Build affected targets and run `swift test --disable-xctest`. Use synthetic text for authorized live-provider checks.
+2. Verify UI changes through a packaged app's normal entry points. Run `./scripts/test-editors.sh /Applications/MinaGrammar.app` for Safari copy and TextEdit Tab/Undo. Compare the latency baseline when changing placement, session timing, or polling. [Build and test commands](docs/developer-guide.md)
+3. Record the app/OS version, test configuration, limits, and retest criteria for support changes. Separate the observed outcome from outstanding tests.
+4. Preserve stable persistence identifiers when changing display names. Keep secrets, personal environment files, build products, and DMGs out of Git.

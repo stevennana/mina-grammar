@@ -1,5 +1,5 @@
 // Run on a logged-in Mac with Accessibility permission for the driver and app.
-// swift scripts/benchmark-popup.swift /Applications/LightGrammar.app 100 > results.json
+// swift scripts/benchmark-popup.swift /Applications/MinaGrammar.app 100 > results.json
 import AppKit
 import ApplicationServices
 
@@ -59,10 +59,10 @@ struct Observation { let move, badge, press, loading, leave, hidden: UInt64 }
 func run(bundle: URL, count: Int, polling: Bool) throws -> Bool {
     guard AXIsProcessTrusted() else { throw Failure("The benchmark driver requires Accessibility permission.") }
     guard NSRunningApplication.runningApplications(withBundleIdentifier: "com.stevennana.LightGrammar").isEmpty else {
-        throw Failure("Quit the running Light Grammar instance before starting the measurement.")
+        throw Failure("Quit the running Mina Grammar instance before starting the measurement.")
     }
     let fm = FileManager.default
-    let directory = fm.temporaryDirectory.appendingPathComponent("LightGrammar-benchmark-" + UUID().uuidString)
+    let directory = fm.temporaryDirectory.appendingPathComponent("MinaGrammar-benchmark-" + UUID().uuidString)
     try fm.createDirectory(at: directory, withIntermediateDirectories: true)
     defer { try? fm.removeItem(at: directory) }
     let trace = directory.appendingPathComponent("timing")
@@ -70,7 +70,7 @@ func run(bundle: URL, count: Int, polling: Bool) throws -> Bool {
     let file = try FileHandle(forWritingTo: trace)
     defer { try? file.close() }
     let app = Process()
-    app.executableURL = bundle.appendingPathComponent("Contents/MacOS/LightGrammar")
+    app.executableURL = bundle.appendingPathComponent("Contents/MacOS/MinaGrammar")
     app.arguments = ["--measure-popup", "-provider", "examples", "-exampleDelayMS", "1000"]
     if polling { app.arguments?.append("--measure-polling") }
     app.standardError = file
@@ -82,7 +82,7 @@ func run(bundle: URL, count: Int, polling: Bool) throws -> Bool {
         }
     }
     let fixture = directory.appendingPathComponent("Popup-latency.txt")
-    let phrase = "금요일까지 초안 공유해 주실 수 있을까요?"
+    let phrase = "\u{AE08}\u{C694}\u{C77C}\u{AE4C}\u{C9C0} \u{CD08}\u{C548} \u{ACF5}\u{C720}\u{D574} \u{C8FC}\u{C2E4} \u{C218} \u{C788}\u{C744}\u{AE4C}\u{C694}?"
     let text = "Before.\n" + phrase + "\nAfter."
     try text.write(to: fixture, atomically: true, encoding: .utf8)
     let launch = Process()
@@ -136,7 +136,7 @@ func run(bundle: URL, count: Int, polling: Bool) throws -> Bool {
     }
     let entries = try String(contentsOf: trace, encoding: .utf8).split(separator: "\n").compactMap { line -> (String,UInt64,UInt64)? in
         let parts = line.split(separator: " ")
-        guard parts.count == 4, parts[0] == "LG_TIMING", let a = UInt64(parts[2]), let b = UInt64(parts[3]) else { return nil }
+        guard parts.count == 4, parts[0] == "MG_TIMING", let a = UInt64(parts[2]), let b = UInt64(parts[3]) else { return nil }
         return (String(parts[1]),a,b)
     }
     var metrics: [String:[Double]] = [:]

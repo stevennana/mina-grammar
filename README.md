@@ -1,52 +1,52 @@
-# Light Grammar
+# Mina Grammar
 
-Light Grammar는 macOS 메뉴 막대에서 실행되는 AI 글쓰기 앱입니다. 편집 중인 문장 옆의 버튼을 눌러 한국어를 영어로 번역하거나 영어 문법을 교정하고 표현을 다듬습니다. 추천을 요청할 때 선택한 문장과 지시문을 설정된 AI 서버로 보냅니다.
+Mina Grammar is a macOS menu bar app for translating Korean into English, correcting English grammar, and refining wording. Click the button beside a sentence to request a suggestion from your configured AI provider. The app sends the target text and the writing instruction when you ask for a suggestion.
 
-**현재 버전 0.0.8** · macOS 15.6.1 Apple Silicon에서 설치본 검증 · 로컬 서명 DMG
+**Version 0.0.9** · Local, ad hoc signed DMG · Installation tested on Apple Silicon with macOS 15.6.1
 
-| 문서 | 대상 |
+| Guide | What it covers |
 |---|---|
-| [사용자 가이드](docs/user-guide.md) | 앱 설치, AI 연결, 문체와 편집기 설정, 단축키, 오류 로그 저장 |
-| [개발자 가이드](docs/developer-guide.md) | 소스에서 앱 빌드, 커스텀 이름으로 DMG 생성, 설치본 E2E와 성능 측정 |
-| [AI 코딩 에이전트 가이드](agent.md) | 레이어별 변경 범위, 편집기 지원 판정, 작업 검증 방법 |
+| [User guide](docs/user-guide.md) | Installation, AI connections, writing styles, editor controls, and diagnostic exports |
+| [Local developer guide](docs/developer-guide.md) | Building from source, naming the app, creating a DMG, running installed-app tests, and measuring latency |
+| [Coding agent guide](agent.md) | Module boundaries, compatibility decisions, repository language, and verification |
 
-## 사용 흐름
+## Try it
 
-1. 메뉴 막대의 **Aa → 설정 → AI 연결**에서 Claude 또는 OpenAI 호환 서버와 모델을 선택합니다. OpenRouter 등 모델 목록을 제공하는 서버에서는 모델을 검색해 선택할 수 있습니다.
-2. **편집기** 탭에서 손쉬운 사용 권한을 요청합니다. **문체** 탭에서는 고객 지원·업무 메일·친구 문체를 수정하거나 앱별 기본값을 지정합니다.
-3. TextEdit에서 문장 옆 버튼을 누르고 제안을 확인합니다. **적용 ⇥**가 보이면 Tab 한 번으로 교체하고 ⌘Z로 복원합니다. 복사 전용 결과에는 우상단에 **C**가 표시됩니다.
+1. Open **Aa → Settings → AI Connection**. Choose Claude or an OpenAI-compatible server. You can search the model catalog on servers such as OpenRouter.
+2. Open **Editor** to request macOS Accessibility permission for inline suggestions. In **Style**, choose a default writing style and optional per-app overrides.
+3. Click the sentence button. In TextEdit, **Apply ⇥** lets you press Tab to replace the current sentence or selection. Press ⌘Z to restore the original. A small **C** in the upper-right corner identifies copy-only results.
 
-## 편집기 지원
+## Editor support
 
-| 편집기 | 설치본에서 확인한 범위 |
+| Editor | Verified behavior |
 |---|---|
-| TextEdit 일반 텍스트 | 문장 감지, 추천·복사, 부분 교체, Tab 적용과 한 번의 Undo |
-| Safari 일반 HTML 입력란과 기본 서식 입력란 | 문장 옆 추천·복사, 스크롤 추적과 팝업 종료. Tab은 브라우저의 기본 동작을 수행 |
-| Chrome / Visual Studio Code | 격리된 시험 환경에서 조건부 추천·복사 관찰. 일반 실행과 직접 적용은 후속 검증 대상 |
+| TextEdit, plain text | Sentence detection, suggestions, copy, targeted replacement, Tab acceptance, and one-step undo |
+| Safari, standard HTML textareas and basic contenteditable fields | Suggestions and copy, scroll tracking, and dismissal on context changes. Tab retains its browser behavior. |
+| Chrome and Visual Studio Code | Conditional suggestions and copy in isolated test profiles. Default configurations and direct replacement require further verification. |
 
-앱·버전·입력 형식에 따른 한계와 재검토 조건은 [편집기 지원 대장](docs/editor-support-register.md)과 [Safari 설치본 회귀 결과](docs/safari-e2e-0.0.8.md)에 기록합니다.
+Check the [support register](docs/editor-support-register.md) for version-specific limits and retest conditions, and the [Safari E2E report](docs/safari-e2e-0.0.8.md) for the tested input types.
 
-## 로컬에서 시작하기
+## Build a local DMG
 
-Swift 6 도구가 설치된 Mac에서 실행합니다.
+On a Mac with Swift 6 tools:
 
 ```sh
-git clone https://github.com/stevennana/mina-grammary.git
-cd mina-grammary
+git clone https://github.com/stevennana/mina-grammar.git
+cd mina-grammar
 ./scripts/package-dmg.sh --local
 ```
 
-기본 설치 파일은 `.build/releases/LightGrammar-0.0.8.dmg`입니다. 원하는 앱 이름으로 만드는 예시는 다음과 같습니다.
+Open `.build/releases/MinaGrammar-0.0.9.dmg` and drag the app to Applications. To choose your own display name and file name, for example:
 
 ```sh
 APP_NAME="Steven's Grammar" ./scripts/package-dmg.sh --local
 ```
 
-현재 배포 단계는 로컬 테스트입니다. Developer ID 서명·공증과 공개 배포는 후속 단계입니다. [빌드·설치 상세 절차](docs/developer-guide.md)
+Developer ID signing, notarization, and public release remain separate milestones. See the [build and installation guide](docs/developer-guide.md).
 
-## 설계와 진행 상황
+## Design and development
 
-- [개발 설계와 레이어 아키텍처](docs/development-design.md) · [개발 로드맵](docs/development-roadmap.md)
-- [팝업 수명주기](docs/popup-lifecycle.md) · [반응 시간 측정](docs/popup-performance-0.0.7.md)
-- [문체와 앱별 기본값](docs/writing-style-profiles.md) · [오류 보고와 진단 로그](docs/error-reporting.md)
-- [편집기 호환성 실측](docs/editor-e2e-feasibility.md) · [편집기 확장 계획](docs/editor-expansion-plan.md)
+- [Architecture](docs/development-design.md) and [development roadmap](docs/development-roadmap.md)
+- [Popup lifecycle](docs/popup-lifecycle.md) and [latency measurements](docs/popup-performance-0.0.7.md)
+- [Writing styles](docs/writing-style-profiles.md) and [error reporting](docs/error-reporting.md)
+- [Editor feasibility study](docs/editor-e2e-feasibility.md) and [editor expansion plan](docs/editor-expansion-plan.md)

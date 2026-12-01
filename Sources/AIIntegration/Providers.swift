@@ -19,7 +19,7 @@ public actor Examples: SuggestionProvider {
         }
         switch (input.mode, input.text) {
         case (.correct, "She have sent the report."): return "She has sent the report."
-        case (.translate, "금요일까지 초안 공유해 주실 수 있을까요?"): return "Could you share the draft by Friday?"
+        case (.translate, "\u{AE08}\u{C694}\u{C77C}\u{AE4C}\u{C9C0} \u{CD08}\u{C548} \u{ACF5}\u{C720}\u{D574} \u{C8FC}\u{C2E4} \u{C218} \u{C788}\u{C744}\u{AE4C}\u{C694}?"): return "Could you share the draft by Friday?"
         case (.refine, "I just wanted to ask if you could share the draft."): return "Could you share the draft?"
         case (.refine, "We may deliver 12 units by Friday."): return input.text
         default: throw SuggestionFailure.exampleUnavailable

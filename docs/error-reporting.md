@@ -1,69 +1,52 @@
-# 오류 안내와 진단 로그 내보내기
+# Error reporting and local diagnostic export
 
-0.0.6 구현 및 검증 기록. 사용자는 실패한 작업에서 바로 복구할 수 있어야 한다. 개발자는 사용자가 저장해 전달한 파일로 실패 단계와 재시도 결과를 연결할 수 있어야 한다.
+Introduced in 0.0.6. Users can recover where a request failed and later export a file that connects the failure to its retry.
 
-## 1. 사용자에게 어떻게 보이는가
+## User experience
 
-예를 들어 TextEdit에서 ‘다듬기’를 눌렀다가 응답 시간이 초과되면 같은 팝업에 “응답 시간이 초과됐습니다. 원문은 그대로입니다.”와 **다시 시도**, **상세 정보**를 표시한다. 상세 정보에는 오류 코드, 발생 시각, 사건 ID, **오류 정보 복사**, **이 오류 로그 저장…**이 있다. 문장을 쓰다가 앱을 전환하면 팝업은 기존 수명주기에 따라 닫힌다. 나중에 **Aa → 설정 → 진단**에서 같은 사건을 찾을 수 있다. 상시 메뉴 항목이나 매번 뜨는 시스템 알림은 추가하지 않는다.
+A timeout while refining text leaves the original intact and offers Retry. Details shows the error code, time, incident ID, Copy incident details, and Export this incident. Departure dismisses the card according to normal session rules. Settings → Diagnostics retains the incident without adding a permanent menu action or repeated system notifications.
 
-| 실패한 작업 | 안내 위치와 문구 예시 | 사용 가능한 동작 |
-|---|---|---|
-| AI 인증·모델 설정 | 추천 카드 또는 모델 목록을 연 설정 탭에 ‘API 키의 접근 권한을 확인하세요’ 또는 ‘모델 ID와 연결 주소를 확인하세요’ | 연결 설정, 상세 정보 |
-| 호출 제한·공급자 일시 장애 | ‘호출 한도에 도달했습니다’ 또는 ‘AI 서비스가 일시적으로 응답하지 않습니다’ | 서버가 알려준 재시도 시각 표시, 허용 시점에 사용자 재시도 |
-| 오프라인·DNS·TLS·시간 초과 | 관측한 전송 오류에 맞춰 안내한다. TLS 실패는 인증서와 연결 주소 확인을 안내한다. | 연결 확인 후 재시도 또는 설정 열기 |
-| 결과 잘림·응답 해석 실패 | ‘제안이 잘렸습니다’ 또는 ‘응답에서 완성된 제안을 읽을 수 없습니다’ | 범위 축소 또는 재시도. 불완전한 제안의 적용은 비활성 |
-| 적용 전 권한 상실·편집기 쓰기 실패 | 같은 대상이면 작은 오류 카드, 대상이 이미 바뀌었으면 설정의 최근 오류에 기록한다. 쓰기 결과를 확인할 수 없으면 ‘적용 여부를 확인할 수 없습니다. 편집기에서 문장을 확인하세요’ | 권한 설정 또는 원문 확인. 쓰기 결과가 불확실하면 자동 재적용 금지 |
-| 키체인·설정 저장·로그 내보내기 실패 | 해당 설정 창에 ‘키체인에 접근할 수 없습니다’ 또는 ‘선택한 위치에 파일을 저장할 수 없습니다’ | 입력한 설정 초안을 유지하고 재시도 또는 다른 저장 위치 선택 |
-
-**정상 취소**도 구분한다. Esc, 닫기, 다른 줄로 이동, 모드 변경, 늦은 응답 폐기는 오류 알림이나 최근 오류 건수를 만들지 않는다. 읽기 전용 편집기에서 처음부터 복사만 제공하는 것도 정상 동작이다.
-
-## 2. 오류 한 건을 기록하는 흐름
-
-현재 AI 응답과 네트워크 오류는 대부분 SuggestionFailure와 복구 동작으로 변환된다. 반면 TextEdit 적용 결과는 Bool이고 실패하면 비프음만 울린다. 키체인 읽기 역시 항목 없음과 시스템 실패가 모두 nil이 된다. 다음 계약으로 이 정보를 발생 지점에서 보존한다.
-
-| 레이어 | 책임 |
+| Failure | Location and recovery |
 |---|---|
-| AIIntegration | HTTP 상태, 허용된 전송 오류 분류, 응답 종료 사유를 구조화해 반환한다. 공급자 자유 형식 오류 본문은 넘기지 않는다. |
-| MacIntegration | 편집기 결과를 적용 성공·대상 변경·권한 필요·쓰기 실패·결과 불확실로 구분한다. 키체인은 항목 없음과 접근 실패를 구분한다. 파일 저장소와 저장 대화상자도 이 레이어의 구현체로 둔다. |
-| Application | 한 사용자 작업에 작업 ID를 부여하고 재시도마다 시도 번호를 올린다. 실패 때 별도 사건 ID를 생성한다. 기존 복구 정책에 따라 사용자 안내와 진단 사건을 같은 실패로부터 만들고, 유스케이스 경계에서 한 번만 기록한다. |
-| Presentation | 팝업과 설정이 동일한 안내 모델을 사용한다. 오류 정보 복사·선택 사건 저장·기간 저장·기록 삭제를 사용자의 명시적 동작으로 실행한다. |
-| Domain / 앱 조립부 | 문장 및 문체 도메인은 로깅 의존성을 갖지 않는다. 앱 시작점이 진단 포트에 로컬 저장소를 주입하고 테스트에서는 메모리 구현을 사용한다. |
+| Authentication or model configuration | Explain key, model, or endpoint issues in the card or model-list settings. Offer Connection settings. |
+| Rate limit or service unavailable | Show the retry time if supplied. Permit a user-initiated retry at the allowed time. |
+| Offline, DNS, TLS, timeout | Report the observed failure class. Suggest checking connectivity or, for TLS, the address and certificate. |
+| Truncated or invalid response | Suggest a shorter range or retry. Do not apply incomplete output. |
+| Permission loss or editor write failure | Notify the user on the relevant target or retain the incident for later inspection. When the write outcome is uncertain, ask the user to inspect the editor and avoid an automatic second write. |
+| Keychain, settings, or export failure | Explain the problem in Settings or the save workflow. Preserve the draft and allow another attempt or destination. |
 
-진단 포트는 **기록, 조회, 선택 범위 내보내기, 삭제**를 제공한다. 오류 코드(예: `NET_TIMEOUT`)는 반복되는 실패 **종류**, 사건 ID는 **한 번의 실패**, 작업 ID는 **최초 요청부터 재시도까지**를 가리킨다. ID는 앱이 무작위로 생성한다. 취소된 세션의 완료 콜백이 새 화면을 열거나 오류를 중복 기록할 수 없게 기존 세션 검사를 유지한다.
+Close, Esc, mode replacement, target departure, discarded late responses, and normal copy-only behavior do not count as failures.
 
-## 3. 무엇을 저장하는가
+## Data flow
 
-**제안 기본값**은 오류 중심 로컬 기록이다. 요청 시작·응답 수신·적용 시작 같은 단계는 해당 작업 동안 메모리에 보관하고 실패할 때만 함께 기록한다. 이미 기록된 실패를 사용자가 재시도하면 성공 여부와 소요 시간도 같은 작업 ID에 연결한다. 알림을 닫아도 기록은 보존한다.
+AIIntegration maps HTTP status, approved transport categories, and completion reasons to structured failures. MacIntegration distinguishes target changes, missing permission, refused/uncertain writes, and missing versus inaccessible Keychain items. Application assigns an operation ID, increments the attempt on retry, and assigns an incident ID for a failure. One user action produces one incident at the use-case boundary. Presentation renders the same failure/recovery model in the card and Settings. The domain remains independent of logging, and tests can inject an in-memory journal.
 
-허용 필드는 스키마 버전, UTC 시각, 앱 버전·빌드, OS 버전·CPU, 작업·사건 ID, 시도 번호, 작업 종류(추천·모델 조회·적용·설정 저장), 단계, 번역·교정·다듬기 모드, 공급자 종류, 안정된 오류 코드, HTTP 상태 또는 허용한 OS 오류 번호, 경과 시간, 재시도 가능 대기 시간, 복구 결과다. 편집기는 ‘TextEdit 일반 텍스트 / 직접 입력 / 기타’ 범주로만 구분한다.
+A code such as `NET_TIMEOUT` identifies a failure class. The incident ID identifies a particular occurrence. The operation ID links attempts. Cancelled callbacks cannot resurrect cards or duplicate incidents.
 
-원문·제안·클립보드·문체 이름과 지시문·API 키·환경 변수·요청/응답 본문·헤더·Base URL·모델 ID·파일 경로·창 제목·계정 및 장치 식별자는 저장하지 않는다. 예외의 설명 문자열이나 임의 딕셔너리를 받는 로거를 두지 않고 타입이 지정된 필드만 직렬화한다. 공급자 메시지에 원문이나 키가 반사된 경우에도 파일에 들어갈 경로가 없어야 한다.
+## Schema and data minimization
 
-예시 이벤트 한 줄은 다음과 같다. ID는 설명을 위해 줄였다.
+The journal stores typed event fields. These include schema version, UTC timestamp, app/build, operation and incident IDs, attempt, operation, stage, mode, provider family, stable code, HTTP status or OS error number, elapsed time, optional retry time, and recovery. Exports include OS and CPU information in their header. Classify the editor as TextEdit plain text, manual, or other. Successful retries of recorded failures share the operation ID.
+
+Exclude source text, proposals, clipboard data, style names/instructions, keys, environment variables, bodies, headers, base URLs, model IDs, paths, window titles, and user/device identifiers. Do not serialize arbitrary error descriptions or free-form dictionaries: upstream errors can echo input and credentials. An abbreviated example of the event fields:
 
 ```json
-{"schema":1,"at":"2026-12-01T03:12:18Z","operation_id":"a7bf","incident_id":"ec42","attempt":1,"operation":"suggest","mode":"refine","provider":"openai_compatible","stage":"await_response","code":"NET_TIMEOUT","elapsed_ms":20011,"recovery":"retry"}
+{"schema":1,"operation":"suggest","attempt":1,"stage":"awaitResponse","code":"NET_TIMEOUT","elapsedMS":20011,"recovery":"retry"}
 ```
 
-## 4. 보관·내보내기·개발자 분석
+## Retention, export, and interpretation
 
-- **보관** — 앱 전용 Application Support 하위에 JSON Lines 형식으로 저장한다. 초기 한도는 최근 7일, 파일당 1 MiB, 최대 3개다. 오래된 기록부터 순환 삭제하고 로컬 사용자 전용 파일 권한을 사용한다. 단일 직렬 작성자가 기록·회전·삭제를 조정한다. 종료 도중 손상된 마지막 줄은 건너뛴다.
-- **저장소 실패** — 디스크 부족·권한 문제로 쓰기가 실패해도 편집 작업은 계속된다. 최근 오류 최대 50건을 메모리에 유지하고 진단 탭에 ‘이번 실행의 기록만 사용 가능’이라고 표시한다. 로그 쓰기 실패를 같은 로거에 재귀 기록하지 않는다.
-- **내보내기** — 기본은 선택한 사건의 작업 전체다. 사용자는 최근 24시간 또는 보관 중인 전체 기록도 선택할 수 있다. 저장 전 기간·건수·포함 필드를 보여주고 macOS 저장 창에서 `LightGrammar-diagnostics-<날짜>.jsonl`을 저장한다. 첫 줄은 버전·환경 요약, 이후 줄은 시간순 이벤트다. 내보내기 시작 시 스냅샷을 고정하고 임시 파일을 완성한 뒤 최종 위치로 교체한다. 취소하면 파일을 만들지 않는다. 파일 저장과 외부 전달은 별개이며 서버 자동 업로드는 없다.
-- **사용자 제어** — 진단 탭에서 로컬 파일 기록을 끄거나 기존 기록을 삭제할 수 있다. 기록 끄기는 이후 디스크 쓰기를 중지하고, 삭제는 회전 파일과 메모리 기록을 함께 비운다. 사용자가 이미 내보낸 파일은 선택한 위치에 남는다.
-- **분석 예** — 지원 담당자는 사건 ID로 실패 행을 찾고 작업 ID로 앞뒤를 묶는다. 첫 시도에 `HTTP 429`와 30초 대기가 있고 두 번째 시도가 성공했다면 호출 제한과 복구를 확인할 수 있다. HTTP 상태 없이 DNS 오류가 있으면 네트워크 경로를, AI 응답 성공 후 편집기 쓰기 단계가 실패하면 편집기 어댑터를 조사한다. 이 파일만으로 문체 품질이나 서버 내부 원인까지 진단할 수는 없다.
-- **비정상 종료** — 처리 가능한 앱 오류와 프로세스 크래시를 구별한다. 크래시 순간의 팝업·마지막 로그 기록은 보장할 수 없다. 다음 실행에서 직전 정상 종료 표식이 없으면 ‘이전 실행이 정상적으로 종료되지 않았을 수 있습니다’로만 안내한다. 강제 종료도 같은 상태가 될 수 있다. v1 파일에는 마지막으로 기록된 사건만 포함하며 시스템 크래시 리포트나 메모리 덤프를 자동 첨부하지 않는다.
+- **Local storage.** Store JSON Lines under Application Support in user-private files. Retain seven days, at most three 1 MiB segments. Serialize writers and coordinate rotation/deletion across processes. Ignore damaged trailing rows.
+- **Storage failure.** Writing can proceed even if the journal cannot. Keep up to 50 recent incidents in memory and show storage status. Never recursively log the logger's own failure.
+- **Export.** Default to all attempts of the selected operation. Also offer the last 24 hours or all retained events. Preview the scope, field types, and count. Freeze the snapshot before opening the save dialog. Atomically write a dated `MinaGrammar-diagnostics-*.jsonl` file with one header and chronological events. Cancelling creates no file. Saving is local, and the user decides whether to share it.
+- **User controls.** Disabling file recording stops new disk events. Clear history removes local segments and in-memory records. Previously exported files remain at the selected locations.
+- **Interpretation.** Find the incident ID, then group by operation ID. A 429, retry time, and subsequent success point to rate limiting and recovery. DNS failure without HTTP status points to the network. A successful AI reply followed by a write error points to the editor adapter. These records cannot by themselves establish prose quality or a provider's internal root cause.
+- **Unexpected exit.** A missing clean-exit marker can also reflect forced termination. On next launch, describe the previous session as possibly interrupted. The final event or a popup at crash time is not guaranteed. Never attach crash dumps or system reports automatically.
 
-## 5. 구현 순서와 통과 기준
+## Acceptance and verification
 
-1. **오류 계약과 수집 경계** — 기존 공급자 테스트에 오프라인·DNS·TLS·429·5xx·잘린 응답을 연결한다. 편집기 적용 결과와 키체인 실패를 타입으로 구분하고, 취소는 오류 0건, 실제 실패는 사건 1건인지 검사한다.
-2. **저장소와 개인정보 검증** — 가짜 시계와 작은 파일 한도로 회전·만료·동시 기록·삭제·디스크 실패를 재현한다. 입력·지시문·키·오류 본문에 서로 다른 시험 문자열을 심어 원본 로그, 내보낸 파일, 복사 정보 어디에도 없는지 검사한다.
-3. **UI와 내보내기 E2E** — 설치본과 TextEdit에서 ‘첫 요청 실패 → 상세 정보 → 다시 시도 → 적용 → ⌘Z’를 수행한다. 진단 탭에서 해당 사건만 저장하고 **실제 저장된 파일을 다시 파싱**해 사건 ID 일치, 최초 실패와 재시도 성공 연결, 다른 작업 제외를 확인한다. 저장 취소와 쓰기 불가 위치도 확인한다.
-4. **앱 오류와 수명주기 회귀** — 적용 결과 불확실 시 중복 쓰기 0회, 설정 저장 실패 시 초안 보존, 앱 전환 뒤 유령 팝업 0개를 검사한다. 비정상 종료 표식은 별도 시험 프로세스로 검증한다. 기본 보관 수치는 제안값이며 실제 기록량을 측정해 조정한다.
+1. Inject offline, DNS, TLS, 429, 5xx, timeout, and truncated replies. Distinguish editor and Keychain failures. A cancel records zero errors and one failure records one incident.
+2. Test rotation, expiry, concurrent writers, deletion, no-disk mode, and failed writes. Seed sensitive-looking strings and check local records, exports, and copied summaries.
+3. In the installed TextEdit flow, fail the first request, inspect Details, retry, apply, and undo. Export the incident and **parse the saved file**. Verify ID, linked success, and exclusion of unrelated operations. Check save cancellation and an unwritable location.
+4. Exercise uncertain writes, settings failures, app switches, and the previous-exit marker. Avoid duplicate writes, preserve settings drafts, and check for stale cards.
 
-
-## 6. 0.0.6 검증 결과
-
-설치한 개발 DMG에서 TextEdit 교정 요청의 첫 실패를 재현했다. 팝업 상세 정보의 사건 ID를 확인하고 재시도 → Tab 적용 → ⌘Z 복원을 수행했다. 앱 프로세스 종료 후 다시 설정을 열어 이전 종료 표식과 원래 실패 사건을 확인했다. 진단 탭에서 그 사건만 저장한 실제 JSONL 파일을 파싱해 헤더 1줄, 실패·복구 2줄, 같은 작업 ID, 시도 번호 1·2, UI 사건 ID 일치와 문장·키·서버 주소의 부재를 확인했다.
-
-실제 공급자 호출을 포함한 자동 테스트 21개가 통과했다. 모의 네트워크에서 오프라인·DNS·TLS·시간 초과·HTTP 오류를 검사했고, 임시 저장소에서 만료·회전, 복수 작성자, 기록 중지·삭제, 디스크 실패 시 50건 메모리 보관을 확인했다. 크래시 덤프나 외부 자동 전송 기능은 없다.
+The 0.0.6 installed run reproduced the first failure, recovered via Retry, applied with Tab, and undid with ⌘Z. After relaunch it found the previous-exit marker and original incident. Export parsing verified one header, two events, one operation ID, attempts 1 and 2, and the exact incident ID shown in the UI. Source, keys, and server addresses were absent. Twenty-one tests passed including live-provider calls and tests of response conversion, expiry/rotation, multiple writers, disabling and clearing storage, and the 50-event memory fallback.

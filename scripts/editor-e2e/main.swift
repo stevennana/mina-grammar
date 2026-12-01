@@ -1,7 +1,7 @@
 import AppKit
 import ApplicationServices
 
-let phrase = "금요일까지 초안 공유해 주실 수 있을까요?"
+let phrase = "\u{AE08}\u{C694}\u{C77C}\u{AE4C}\u{C9C0} \u{CD08}\u{C548} \u{ACF5}\u{C720}\u{D574} \u{C8FC}\u{C2E4} \u{C218} \u{C788}\u{C744}\u{AE4C}\u{C694}?"
 let answer = "Could you share the draft by Friday?"
 let original = ["Before 🙂.", phrase, "Between.", phrase, "After."].joined(separator: "\n")
 let fixtureFlags: CGEventFlags = [.maskControl, .maskAlternate]
@@ -12,7 +12,7 @@ func record(_ test: String) {
 }
 
 func safari(_ kind: String, html: String, directory: URL) throws -> FixtureWindow {
-    let title = "LG-" + kind + "-" + UUID().uuidString + ".html"
+    let title = "MinaGrammar-" + kind + "-" + UUID().uuidString + ".html"
     let url = directory.appendingPathComponent(title)
     try html.replacingOccurrences(of: "__KIND__", with: kind).write(to: url, atomically: true, encoding: .utf8)
     try runOpen(url, in: "Safari")
@@ -35,7 +35,7 @@ func browserCase(_ kind: String, app: InstalledApp, html: String, directory: URL
         $0.location == second.location + (kind == "rich" ? 0 : 4) && $0.length == (kind == "rich" ? second.length : 0) ? $0 : nil
     }}
     let before = try app.count("request")
-    _ = try until("No character-positioned badge") { app.control("영어로") }
+    _ = try until("No character-positioned badge") { app.control("Translate") }
     // Compare the actual panel against the second occurrence, not just the availability of coordinates.
     var span = CFRange(location: NSMaxRange(second) - 1, length: 1)
     var raw: CFTypeRef?
@@ -48,29 +48,29 @@ func browserCase(_ kind: String, app: InstalledApp, html: String, directory: URL
     }
     try expect(try app.count("request") == before, "Badge requested AI")
     record("Safari \(kind): second occurrence, \(selection.length == 0 ? "caret" : "selection"), character anchor")
-    try app.press("영어로", from: window)
+    try app.press("Translate", from: window)
     if retry {
-        _ = try until("Expected failure card") { app.control("다시 시도") }
+        _ = try until("Expected failure card") { app.control("Retry") }
         try expect(attr(field, kAXValueAttribute) as? String == original, "Error changed content")
-        try app.press("다시 시도", from: window)
+        try app.press("Retry", from: window)
     }
-    _ = try until("Suggestion did not arrive") { app.control("복사") }
+    _ = try until("Suggestion did not arrive") { app.control("Copy") }
     try expect(app.hasAvailableActionsMarker, "Missing copy-only C indicator")
-    try expect(app.control("적용") == nil, "Copy-only surface offered direct write")
+    try expect(app.control("Apply") == nil, "Copy-only surface offered direct write")
     try app.copy(expected: answer, from: window)
     try expect(attr(field, kAXValueAttribute) as? String == original, "Copy edited the document")
     try expect(try app.count("request") == before + (retry ? 2 : 1), "Incorrect number of requests")
     record("Safari \(kind): copy-only result, clipboard, preserved content" + (retry ? ", one retry" : ""))
     try window.key(20, flags: fixtureFlags)
     try window.key(18, flags: fixtureFlags)
-    try app.press("영어로", from: window)
-    _ = try until("Copy unavailable for scroll test") { app.control("복사") }
+    try app.press("Translate", from: window)
+    _ = try until("Copy unavailable for scroll test") { app.control("Copy") }
     let requestCount = try app.count("request")
     let initialPanel = try until("Card not visible") { app.panel }
     try window.key(21, flags: fixtureFlags) // Ctrl-Option-4 scrolls the page 36 points.
     _ = try until("Visible card did not follow target") {
         guard let panel = app.panel, abs(panel.minY - initialPanel.minY) > 10 else { return Optional<Bool>.none }
-        return app.control("복사") != nil ? true : nil
+        return app.control("Copy") != nil ? true : nil
     }
     try window.key(23, flags: fixtureFlags) // Ctrl-Option-5 scrolls the target out of view.
     _ = try until("Offscreen target retained panel") { app.panel == nil ? true : nil }
@@ -80,7 +80,7 @@ func browserCase(_ kind: String, app: InstalledApp, html: String, directory: URL
     try window.key(20, flags: fixtureFlags)
     _ = try until("Field departure did not settle") { window.field.map { !CFEqual($0, field) } == true ? true : nil }
     try window.key(18, flags: fixtureFlags)
-    try app.press("영어로", from: window)
+    try app.press("Translate", from: window)
     _ = try until("Delayed request not started") { (try? app.count("request")) == requestCount + 1 ? true : nil }
     try window.key(20, flags: fixtureFlags)
     _ = try until("Stale card visible after departure") { app.panel == nil ? true : nil }
@@ -88,8 +88,8 @@ func browserCase(_ kind: String, app: InstalledApp, html: String, directory: URL
     try expect(app.panel == nil && attr(field, kAXValueAttribute) as? String == original, "Late response survived departure")
     record("Safari \(kind): delayed response after focus change")
     try window.key(18, flags: fixtureFlags)
-    try app.press("영어로", from: window)
-    _ = try until("Missing copy action for Tab test") { app.control("복사") }
+    try app.press("Translate", from: window)
+    _ = try until("Missing copy action for Tab test") { app.control("Copy") }
     try window.key(48) // Browser should move focus, without accepting the card.
     _ = try until("Tab was intercepted") { window.field.map { !CFEqual($0, field) } == true && app.panel == nil ? true : nil }
     try expect(attr(field, kAXValueAttribute) as? String == original, "Tab replaced fixture content")
@@ -98,14 +98,14 @@ func browserCase(_ kind: String, app: InstalledApp, html: String, directory: URL
     if kind == "plain" {
         try window.key(18, flags: fixtureFlags)
         let countAtOpen = try app.count("request") + 1
-        try app.press("영어로", from: window)
+        try app.press("Translate", from: window)
         _ = try until("First document did not start a request") { (try? app.count("request")) == countAtOpen ? true : nil }
         let next = try safari("plain", html: html, directory: directory)
         defer { next.close() }
-        _ = try until("Second document did not acquire a new badge") { app.control("영어로") }
+        _ = try until("Second document did not acquire a new badge") { app.control("Translate") }
         Thread.sleep(forTimeInterval: 1.15)
         let after = try app.count("request")
-        try expect(app.control("복사") == nil && app.control("영어로") != nil && after == countAtOpen,
+        try expect(app.control("Copy") == nil && app.control("Translate") != nil && after == countAtOpen,
                    "Previous document's response leaked into the next fixture")
         record("Safari: same text in another page invalidates pending result")
         try next.key(37, flags: .maskCommand) // Cmd-L focuses the Safari address field.
@@ -142,7 +142,7 @@ func denyCase(bundle: URL, html: String, directory: URL, excluded: Bool) throws 
 }
 
 func textEditCase(_ app: InstalledApp, directory: URL) throws {
-    let title = "LG-" + UUID().uuidString + ".txt"
+    let title = "MinaGrammar-" + UUID().uuidString + ".txt"
     let file = directory.appendingPathComponent(title)
     try original.write(to: file, atomically: true, encoding: .utf8)
     try runOpen(file, in: "TextEdit")
@@ -152,8 +152,8 @@ func textEditCase(_ app: InstalledApp, directory: URL) throws {
     let span = (original as NSString).range(of: phrase, options: .backwards)
     var caret = CFRange(location: span.location + 4, length: 0)
     try expect(AXUIElementSetAttributeValue(field, kAXSelectedTextRangeAttribute as CFString, AXValueCreate(.cfRange,&caret)!) == .success, "Cannot set caret")
-    try app.press("영어로", from: window)
-    let applyButton = try until("No apply action") { app.control("적용") }
+    try app.press("Translate", from: window)
+    let applyButton = try until("No apply action") { app.control("Apply") }
     try expect(!app.hasAvailableActionsMarker, "Unnecessary copy-only indicator in TextEdit")
     try expect((attr(applyButton, kAXHelpAttribute) as? String)?.contains("Tab") == true,
                "TextEdit Tab unavailable; check whether a password input has keyboard focus")
@@ -172,11 +172,11 @@ func run() throws {
     guard CommandLine.arguments.count == 3 || live else { throw TestFailure("Expected bundle, fixture template and optional --live") }
     guard AXIsProcessTrusted() else { throw TestFailure("Driver requires Accessibility permission") }
     guard NSRunningApplication.runningApplications(withBundleIdentifier: "com.stevennana.LightGrammar").isEmpty else {
-        throw TestFailure("Quit Light Grammar before running the isolated example session.")
+        throw TestFailure("Quit Mina Grammar before running the isolated example session.")
     }
     let bundle = URL(fileURLWithPath: CommandLine.arguments[1])
     let html = try String(contentsOfFile: CommandLine.arguments[2], encoding: .utf8)
-    let dir = FileManager.default.temporaryDirectory.appendingPathComponent("LightGrammar-E2E-" + UUID().uuidString)
+    let dir = FileManager.default.temporaryDirectory.appendingPathComponent("MinaGrammar-E2E-" + UUID().uuidString)
     try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
     defer { try? FileManager.default.removeItem(at: dir) }
     if live {
@@ -187,8 +187,8 @@ func run() throws {
         defer { app.stop() }
         let w = try safari("plain", html: html, directory: dir)
         defer { w.close() }
-        try app.press("영어로", from: w)
-        _ = try until("No live recommendation", seconds: 25) { app.control("복사") }
+        try app.press("Translate", from: w)
+        _ = try until("No live recommendation", seconds: 25) { app.control("Copy") }
         let result = try until("Live result did not preserve draft and Friday") {
             let root = AXUIElementCreateApplication(app.process.processIdentifier)
             for panel in attr(root, kAXWindowsAttribute) as? [AXUIElement] ?? [] {

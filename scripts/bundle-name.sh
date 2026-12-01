@@ -1,6 +1,6 @@
 # Sourced by the app and DMG builders, from the repository root.
-display_name=${APP_NAME-Light Grammar}
-bundle_stem=${APP_NAME-LightGrammar}
+display_name=${APP_NAME-Mina Grammar}
+bundle_stem=${APP_NAME-MinaGrammar}
 case "$bundle_stem" in
     ""|*/*|*:*|*'
 '*) echo "APP_NAME must be a nonempty file name without slash, colon or control characters." >&2; exit 2 ;;

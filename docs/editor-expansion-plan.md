@@ -1,86 +1,60 @@
-# Safari·Chrome·VS Code 지원 확장 설계
+# Safari, Chrome, and VS Code expansion plan
 
-현재 구현 기준은 Light Grammar 0.0.8, macOS 15.6.1 arm64다. [편집기별 실측 기록](editor-e2e-feasibility.md)을 바탕으로 작성한 개발·테스트 계획이다. 현재 설치본에서 직접 적용과 Tab 수락을 검증한 대상은 TextEdit 일반 텍스트다.
+The native baseline is 0.0.8 on macOS 15.6.1 arm64. TextEdit plain text supports direct editing. The [feasibility report](editor-e2e-feasibility.md) records the original probes.
 
-## 1. 지원을 판정하는 단위
+## Unit of support
 
-앱 이름 하나로 지원 여부를 정하면 Chrome의 일반 실행과 시험 프로필, Safari의 일반 입력란과 리치 에디터가 같은 결과로 집계된다. **앱·버전 × 입력 형식 × 실행 조건 × 동작**을 결과 한 행으로 기록한다.
+Track **app/version × input surface × runtime configuration × operation**. Safari textarea and basic contenteditable are separate regression targets. Chrome without flags failed to expose a focused page field in the initial probe. A forced-AX profile supported both surfaces for copy, with exact bounds only in textarea. Normal VS Code capture was insufficient. A controlled combination supported copy for a small .txt body with field-edge placement. Webmail, complex document editors, code completion, notebooks, search, and terminal input require their own decisions.
 
-| 대상 | 0.0.7에서 관찰한 사실 | 다음 개발에서 입증할 범위 |
-|---|---|---|
-| Safari 18.6 일반 실행 | textarea와 기본 contenteditable 모두 글자 위치에 버튼 표시, 추천·복사 성공 | 두 입력 형식을 독립적인 정규 E2E 대상으로 편입 |
-| Chrome 158 일반 실행 | 시험 창에서 포커스된 AX 입력 요소를 얻지 못함 | 일반 실행 상태를 별도 측정. 읽을 수 없으면 자동 요청 없이 수동 입력으로 전환 가능한지 확인 |
-| Chrome 158 격리 프로필 | 렌더러 AX 활성 시 두 입력 형식 모두 복사 성공. contenteditable은 글자 위치 미확보 | textarea의 문장 위치 표시와 contenteditable의 필드 가장자리 표시를 각각 검증 |
-| VS Code 1.144 일반 실행 | 포커스 요소 미노출. AXManualAccessibility만 켠 실험에서는 본문 값이 비어 있었음 | 포커스·원문·선택 범위가 유효한지 확인. 빈 스냅샷은 인라인 추천 대상에서 제외 |
-| VS Code 1.144 격리 프로필 | 렌더러 AX 활성, editor.accessibilitySupport 활성, 확장 비활성, 본문 포커스 조건에서 .txt 문장 읽기·복사 성공. 글자 위치 미확보 | Monaco의 일반 텍스트 본문과 파일 탭 전환 검증. 검색창·터미널은 본문 지원 실적에서 제외 |
+## Layer boundaries
 
-첫 산출물은 **추천·복사 지원표**다. 브라우저에서 로그인한 웹메일, 임의 사이트의 복잡한 리치 에디터, VS Code의 코드 자동 완성·노트북·터미널은 위 입력 형식에서 별도로 확장해야 한다.
+Keep goals, unresolved limits, experiments, and promotions in the [support register](editor-support-register.md).
 
-## 2. 레이어별 개발 설계
+- **MacIntegration** reuses generic AX capture where possible. Adapters distinguish tab/document/field or active file/editor, reject protected targets before reading, and normalize native coordinates. Identical text in two documents must produce distinct owners.
+- **Application** compares opaque EditorTarget snapshots, owns generations and capabilities, and distinguishes character, field-edge, or absent placement. If identity is uncertain, end the inline session. Exercise additions to the port with a synthetic target before connecting a new host.
+- **Presentation and assembly** display only available actions. Place a badge at the known character or visible field edge. A copy-only card leaves Tab to the host. Register adapters at a single assembly point.
+- **Domain and AIIntegration** retain the shared sentence, style, and provider contracts. Browser URLs, file paths, full unrelated content, and editor versions do not enter AI payloads or diagnostic exports.
 
-목표·미해결 한계·판정 이력은 [편집기 지원 대장](editor-support-register.md)에 누적한다. 제한 안내와 강제 제외의 집행 기준은 대장의 3~5절을 따른다.
+The placement calculation originally lived in App.tick(). Version 0.0.8 moved the shared decision to EditorPlacement. Test for a reused field with the same text in different documents before extending identity comparison.
 
-| 위치 | 구현 원칙 |
+## Repeatable installed-app tests
+
+Create disposable UTF-8 and HTML fixtures with duplicate sentences, emoji, mixed input, line breaks, and scrollable content. Use separate ordinary, styled, and password fields. A controlled provider supplies fixed, delayed, or failed responses. Test-only counters record event types rather than content.
+
+Use normal Safari and isolated Chrome/VS Code profiles. Confirm foreground window identity and body focus before sending input. Stop input if the fixture loses ownership. Drive the real badge, card, copy, and apply paths. Compare both clipboard and source values, and restore only clipboard changes owned by the test. Record app/OS versions, flags, expected/actual placement, passes, failures, and unmet prerequisites. Run at least one representative synthetic live request on promotion.
+
+| Case | Observable gate |
 |---|---|
-| MacIntegration | 기본 AX 어댑터를 먼저 재사용한다. 실측으로 드러난 차이만 전용 어댑터에 둔다. 브라우저에서는 탭·문서·필드, VS Code에서는 문서·편집 영역을 구별할 수 있는 증거를 캡처한다. 필드가 재사용되어도 이전 대상과 비교할 수 있게 한다. 제외 앱·보안 필드는 본문 읽기 전에 판정한다. |
-| Application | 기존 EditorAccess / EditorTarget 계약으로 스냅샷을 비교하고 요청 세대를 관리한다. 글자 위치, 보이는 필드 가장자리, 위치 없음의 세 결과를 구별한다. 새 표현이 필요하면 포트에 공통 값 타입을 두고 TextEdit에도 같은 계약을 적용한다. 문장이나 문서 정체성을 확정할 수 없으면 인라인 세션을 종료한다. |
-| Presentation / 조립부 | 글자 위치가 있으면 문장 옆에, 필드 위치만 있으면 보이는 가장자리에 버튼을 둔다. 위치가 사라지면 오래된 화면 좌표를 재사용하지 않는다. 복사 전용 카드에는 적용 버튼이 없고 Tab도 가로채지 않는다. 앱 식별에 따른 구현 등록은 어댑터 조립 지점 한 곳에서 한다. |
-| Domain / AIIntegration | 기존 문장·문체 선택과 공급자 계약을 그대로 사용한다. 브라우저 URL·VS Code 파일 경로·본문 전체를 AI 요청이나 제품 진단 로그에 추가할 필요가 없다. |
+| Selection and placement | Locate the second identical sentence using a caret or selection. Request only the intended text. Distinguish character and field-edge bounds. |
+| Copy and Tab | Clipboard equals the result, source stays unchanged, and Tab in a copy-only card retains host behavior. |
+| Scroll and departure | No duplicate request while the target remains visible. Close after departure or loss of visibility. Discard stale actions after field, tab, or file changes. |
+| Late response | Leave and return to a matching sentence in another document. The old response must not replace the new badge, card, or text. |
+| Ineligible input | Zero protected/excluded body reads and requests. Address bars, search fields, and terminals cannot be mistaken for the supported document body. |
+| Recovery and regression | One user retry produces one request and the same operation ID. TextEdit must still replace one sentence once and undo in one step. Compare [latency measurements](popup-performance-0.0.7.md) when shared timing changes. |
 
-**첫 개발 차이점.** 현재 App.tick()이 글자 좌표와 필드 가장자리 대체 위치를 조합한다. 이 계산을 공통 위치 판정으로 모아 시험 도구에서도 어느 경로가 선택됐는지 구별한다. EditorTarget.matches가 새 탭·파일의 동일 문장을 같은 대상으로 판단할 수 있는 사례를 먼저 시험한다. 식별이 부족하면 해당 어댑터가 보완하고, 입력 표면을 확정할 수 없는 조건은 지원표에 그대로 남긴다.
+## Technical review
 
-## 3. 반복 가능한 설치본 E2E
+**Chrome.** The Karabiner issue reports that reading the application's AXRole first made subsequent focused-element reads succeed. Chromium exposes its accessibility tree on demand. An available tree or successful setter does not prove a working edit. Reproduce the read-only approach on Chrome 158 before requiring flags. [Karabiner report](https://github.com/pqrs-org/Karabiner-Elements/issues/4611) · [Chromium design](https://www.chromium.org/developers/design-documents/accessibility/) · [Activation and action timing](https://github.com/vercel-labs/agent-desktop/blob/main/docs/solutions/runtime-errors/chromium-readable-tree-with-inactive-ax-actions.md)
 
-시험 도구는 다음 순서로 동작하도록 설계한다.
+**Browser geometry and edits.** Grammarly described using DOM ranges and field-relative geometry in its extension. That evidence concerns rendering and does not establish the current Mac app's replacement algorithm. Safari's existing AX results already support copy. Explore an extension only where exact positioning or actual application needs an in-page implementation. [Grammarly engineering](https://www.grammarly.com/blog/engineering/making-grammarly-feel-native-on-every-website/) · [Safari results](safari-e2e-0.0.8.md)
 
-1. 임시 폴더에 로컬 HTML과 UTF-8 평문을 만든다. 같은 문장이 두 번 있는 문서, 한글·이모지·영어 혼용, 줄바꿈과 스크롤 가능한 긴 문서를 포함한다. HTML은 textarea, 가운데 줄에 굵은 글씨가 있는 contenteditable, password를 각각 제공한다.
-2. 설치한 앱을 고정 응답·지연·첫 실패를 선택할 수 있는 예제 공급자로 시작한다. 시험용 카운터에는 후보 버튼 수, 요청 수, 적용 시도 수, 위치 종류만 남긴다. 일반 사용자 실행에는 추가 기록을 만들지 않는다.
-3. Safari는 일반 실행, Chrome·VS Code는 기본 조건과 별도 임시 프로필 조건을 나눠 실행한다. 뷰가 포커스를 받았는지와 시험 문서의 정체성을 확인한 뒤 조작한다. 실제 사용자 탭·프로필 설정을 바꾸지 않는다.
-4. 버튼 → 로딩 → 추천 → 복사를 실제 UI에서 수행한다. 클립보드의 추천과 편집기 원문을 각각 대조하고 테스트가 소유한 클립보드 변경만 복구한다. 기준 문서나 포커스를 잃으면 해당 실행을 중단하고 누락으로 기록한다.
-5. 결과에는 앱 및 OS 버전, 실행 옵션, 입력 형식, 기대·실제 위치 종류, 사례별 통과·실패·환경 미충족을 기록한다. 로컬 공급자로 경합을 반복하고, 편입 시 실공급자로 대표 합성 문장 1건을 별도 확인한다.
+**VS Code.** Monaco's accessibility textarea or EditContext can expose only part of the document. Prefer a dedicated extension experiment for writes. Capture the active document, version, selection, and source. Use one TextEditor.edit replacement after revalidation. Keep URIs local. [EditContext discussion](https://github.com/microsoft/vscode/issues/222010) · [Edit/cursor race](https://github.com/microsoft/vscode/issues/116945)
 
-| 시험 | 조작 | 통과 기준 |
+## Adapter isolation and transport
+
+Application owns EditorAccess and EditorTarget. AXEditor registers implementations. SafariTarget limits capture to a web document. Current writes are synchronous and placement is in native screen coordinates. Chrome initialization needs no new common contract. For remote edits, first introduce a host-neutral asynchronous apply result in a separate change. Avoid blocking the main thread.
+
+An adapter owns native or DOM identity, CSS scaling, scrolling, editor transactions, and undo. Shared code handles eligibility, the placement kind, valid ownership, and the result of one edit. Keep provider and card code free of host-specific branches. A normal adapter change affects its implementation, registration, fixture, and tests.
+
+A future extension bridge would exchange versioned local messages containing an opaque target token, revision, request ID, replacement, and acknowledgment. Recheck ownership immediately before writing. Disconnection or timeout after a possible write yields an uncertain result without automatic retransmission. Choose a single owner for the panel, shortcut, and edit when native and extension paths both see an input. Reconnect with a new session. Chrome Native Messaging with an extension allowlist is a candidate. Other hosts need separate transport decisions. The Mac app retains keys, AI calls, and diagnostics. [Chrome Native Messaging](https://developer.chrome.com/docs/extensions/develop/concepts/native-messaging)
+
+## Implementation sequence
+
+| Stage | Experiment | Promotion or stop condition |
 |---|---|---|
-| 대상·위치 | 커서만 놓은 문장과 명시적으로 선택한 두 번째 동일 문장으로 각각 호출 | 올바른 범위의 문장만 요청. 글자 좌표와 필드 대체 위치를 따로 판정하고 글자나 커서를 가리지 않음 |
-| 복사·키 동작 | 추천 복사 후 본문 비교, 복사 전용 카드에서 Tab 입력 | 클립보드가 기대값과 일치하고 복사로 본문이 변하지 않음. Tab은 해당 편집기의 기본 동작을 수행 |
-| 시야·수명주기 | 작은 스크롤, 대상이 가려질 때까지 스크롤, 다른 필드·탭·파일 전환 | 같은 대상이 보이는 동안 불필요한 재요청 0건. 이탈 후 과거 패널·과거 적용 0건. 필드 위치만 제공하는 표면에서는 대상 줄 가시성이 불명확해지면 카드를 닫는 쪽으로 판정 |
-| 늦은 응답 | 요청 중 다른 문서로 갔다가 같은 문구로 복귀 | 옛 요청을 뒤늦게 완료시켜도 새 버튼·카드 또는 본문을 덮지 않음 |
-| 부적격 입력 | 브라우저 password, 제외 앱, VS Code 본문에서 검색·터미널로 이탈 | 비밀번호와 제외 앱의 본문 읽기·AI 호출 0건. VS Code 본문 세션은 다른 입력 영역에서 종료. URL 바·검색·터미널을 본문으로 오분류하지 않음 |
-| 실패 복구 | 시험 공급자 첫 실패 후 재시도, 같은 위치에서 복사 | 실패 시 원문 유지, 재시도 한 번에 요청 한 건, 복구 결과는 같은 작업 ID로 연결 |
-| 기존 기능 회귀 | 같은 설치본으로 TextEdit 일반 텍스트에서 Tab 적용 → ⌘Z | 해당 문장만 한 번 바뀌고 앞뒤 줄과 원문이 복원됨. 기존 팝업 성능 기준은 [0.0.7 측정 방식](popup-performance-0.0.7.md)으로 대조 |
+| Complete, shared harness and Safari | Run basic textarea/contenteditable, password, address bar departure, delayed focus changes, and TextEdit undo in an installed bundle. | Preserve the [0.0.8 release results](safari-e2e-0.0.8.md). |
+| Next, normal Chrome | Compare existing lookup, one AXRole read followed by bounded asynchronous focus retries, and forced AX. Use fresh processes/profiles for each condition. Cancel retries on departure. | Five cold starts per condition. Promote the normal read adapter after 5/5 correct sentences and selections plus UI gates. Otherwise report normal and forced results separately. Test AXEnhancedUserInterface independently if needed. |
+| Browser writes | Start with one engine and a plain textarea. Consider a style-matched measurement element for textareas or a DOM range for contenteditable. | Verify actual DOM value, input events, neighboring text, and one-step undo. Keep copy-only status on failure. Evaluate rich editors, frames, and webmail independently. [Textarea geometry](https://github.com/component/textarea-caret-position) · [ProseMirror transactions](https://discuss.prosemirror.net/t/replace-selection-with-new-text-without-losing-selected-state/4883) |
+| VS Code plain text | Compare defaults, renderer AX alone, editor setting alone, and both. Try an extension-owned single edit against a captured document version. | Test duplicate text in two files, split views, edits during a request, search/terminal departure, saved file content, and undo. Test Tab conflicts separately from an explicit editor command. |
 
-## 4. 기술 검토와 결정
-
-**Chrome의 첫 실험은 읽기 전용이다.** Karabiner-Elements 이슈에서는 새 Chrome 프로세스의 애플리케이션 AXRole을 한 번 읽은 뒤 포커스된 입력란 조회가 성공했다. Chromium은 접근성 트리를 필요에 따라 활성화하므로 읽기 순서와 대기 시간이 결과에 영향을 줄 수 있다. 반면 트리가 보이거나 AX 설정 함수가 성공했다는 것만으로 실제 편집 성공을 판단할 수 없다. Chrome 158에서의 재현 여부는 열려 있다. [Karabiner 재현 및 수정 기록](https://github.com/pqrs-org/Karabiner-Elements/issues/4611) · [Chromium 접근성 설계](https://www.chromium.org/developers/design-documents/accessibility/) · [읽기와 액션 준비 시점에 관한 현장 기록](https://github.com/vercel-labs/agent-desktop/blob/main/docs/solutions/runtime-errors/chromium-readable-tree-with-inactive-ax-actions.md)
-
-**브라우저의 위치 계산과 쓰기는 별도 기능이다.** Grammarly가 공개한 브라우저 확장은 DOM Range로 텍스트 조각의 좌표를 얻어 입력 필드 기준의 상대 좌표로 표시했다. 이 설명만으로 현재 Mac 앱이 추천을 교체하는 방식을 확정할 수 없다. 우리 0.0.8 Safari는 이미 글자 좌표와 복사를 제공한다. Chrome도 먼저 AX 읽기 경로를 검증하고, 직접 적용이나 더 정확한 배치가 필요한 표면에 한해 확장을 실험한다. [Grammarly 엔지니어링 글](https://www.grammarly.com/blog/engineering/making-grammarly-feel-native-on-every-website/) · [0.0.8 실측](safari-e2e-0.0.8.md)
-
-**VS Code에서는 문서 모델이 기준이다.** Monaco의 입력용 textarea 또는 EditContext가 노출하는 내용은 열린 파일 전체와 다를 수 있다. 격리 프로필에서 성공한 읽기·복사는 조건부 회귀로 보존한다. 직접 적용은 확장의 활성 TextEditor에서 문서 버전과 범위를 확인하고 editor.edit의 replace 연산을 쓰는 후보가 적합하다. 파일 경로와 URI는 확장 내부의 문서 식별에만 사용한다. [VS Code 팀의 EditContext 논의](https://github.com/microsoft/vscode/issues/222010) · [편집과 후속 커서 이동의 경합 사례](https://github.com/microsoft/vscode/issues/116945)
-
-## 5. 격리 경계와 변경 예산
-
-현재 Application이 EditorAccess·EditorTarget을 소유하며, AXEditor가 어댑터를 등록하고 SafariTarget이 웹 문서 판정을 처리한다. 한편 앱 조립부는 아직 네이티브 Tab 감시를 직접 소유하고, EditorTarget.apply는 동기식이며 좌표는 macOS 화면 기준이다. 따라서 Chrome AX 준비 실험은 기존 경계 안에서 진행할 수 있지만, 프로세스 간 쓰기나 확장 내부 UI까지 현재 계약에 그대로 끼워 넣으면 메인 스레드 대기나 이중 적용이 생길 수 있다.
-
-| 계약 또는 소유자 | 공통으로 전달하는 것 | 구현체 안에 남기는 것 |
-|---|---|---|
-| 읽기·관찰 / MacIntegration 어댑터 | 원문, 선택 여부, 불투명한 대상 및 변경·소실 사건 | Chrome AX 준비 순서와 재시도, Safari 웹 영역, DOM 노드, Monaco 문서·버전·범위 |
-| 위치·표시 / EditorPlacement와 표시 구현체 | 글자 위치·필드 가장자리·위치 없음, 위치 변경 또는 대상 소실 | CSS 좌표·배율·프레임·스크롤 컨테이너. 네이티브 패널을 쓸 때만 어댑터가 macOS 화면 좌표로 정규화 |
-| 쓰기·단축키 / 편집 어댑터 | 적용 가능 여부, 요청 식별자, 대상 유효성, 적용 결과 | 실제 문서 변경, Undo 단위, 브라우저 포커스 이동, VS Code의 기존 Tab 바인딩 |
-| 세션·AI / Application·AIIntegration | 기존 세션 세대, 모드·문체, 완성된 원문과 지시문, 공급자 결과 | 공급자에는 앱 이름·URL·파일 경로·에디터 버전·좌표를 추가하지 않는다. |
-
-**변경 규칙.** 편집기 하나를 추가하는 일반 변경은 해당 어댑터, 조립 지점의 등록, 해당 fixture와 테스트에 한정한다. Domain·AIIntegration·기존 어댑터·공통 SwiftUI 카드에 편집기 이름 분기를 넣지 않는다. 공통 요구가 실제로 드러날 때만 별도 변경으로 포트를 확장한다. 새 포트는 앱 이름이 없는 가짜 구현으로도 시험할 수 있어야 하고, 기존 TextEdit·Safari 설치본 회귀를 통과시킨 후 새 구현을 연결한다.
-
-**확장 브리지의 조건부 설계.** 첫 AX 단계에는 브리지가 필요 없다. 브라우저 또는 VS Code 확장을 채택할 경우 버전이 있는 로컬 메시지 계약으로 대상 토큰·개정 번호·요청 ID·교체문과 승인 결과를 교환한다. 실제 편집 직전에 소유 어댑터가 같은 탭/프레임/필드 또는 같은 파일 버전/범위인지 다시 검증한다. 공통 적용 경로는 비동기 완료를 받아 Application에서 요청당 한 번만 처리한다. 연결 해제·시간 초과 후 쓰기 여부가 불명확하면 결과는 uncertain이며 자동 재전송하지 않는다. 네이티브와 확장이 같은 대상을 발견하면 세션 시작 전에 소유자를 하나만 선택한다. 표시와 Tab 처리도 그 소유자 한 곳에서 수행한다. 확장 재연결은 새 세션부터 적용한다. Chrome의 전송 후보는 확장 ID를 제한한 Native Messaging이다. Safari·VS Code 전송 방식은 각 패키지의 기술 실험에서 확정한다. 키체인·AI 호출·진단 저장은 Mac 앱에 둔다. [Chrome Native Messaging 문서](https://developer.chrome.com/docs/extensions/develop/concepts/native-messaging)
-
-## 6. 실행 순서와 중단 기준
-
-| 순서 | 개발 단위 | 통과·전환 조건 |
-|---|---|---|
-| 완료 · 공통 하네스와 Safari | 0.0.8 설치본에서 textarea·기본 contenteditable의 추천·복사, 보안 입력, 주소 바 이탈, TextEdit Tab·Undo | [실행 결과](safari-e2e-0.0.8.md)를 이후 모든 단계의 회귀 기준으로 사용 |
-| 다음 · Chrome 기본 실행 AX 실험 | 동일한 임시 HTML과 별도 새 프로세스로 A: 현재 조회, B: 앱 AXRole 1회 조회 후 포커스 재조회, C: 강제 AX 시험 대조군을 실행. 각 조건은 새 프로필로 시작해 이전 활성화 효과를 제거한다. 재조회는 비동기·유한 횟수로 수행하고 앱 이탈 즉시 취소한다. | 각 조건을 콜드 스타트 5회 반복해 성공 수와 첫 유효 스냅샷까지의 시간을 기록한다. B가 플래그 없이 5/5로 문장·선택 범위를 반환하고 아래 UI 계약까지 통과하면 Chrome 전용 읽기 어댑터로 편입한다. 미달이면 일반 실행 미확정과 C 조건부 지원을 따로 기록한다. 필요 시 AXEnhancedUserInterface를 격리 프로필에서 독립 조건으로 비교한다. |
-| 이후 · 브라우저 textarea 직접 적용 | Chrome 또는 Safari 한 엔진·일반 textarea 하나로 시작한다. 후보 편집 경로를 독립 fixture에서 비교한다. 줄 위치 계산이 필요하면 textarea는 동일 서식의 측정 요소, contenteditable은 DOM Range를 후보로 삼는다. | 실제 DOM 값, 페이지가 처리한 입력 이벤트, 대상 밖 텍스트, ⌘Z 1회 복원까지 확인된 조합만 쓰기 허용. 실패하면 추천·복사를 유지한다. contenteditable, 프레임, ProseMirror 같은 모델 기반 에디터는 조합별로 따로 검증한다. [textarea 좌표 구현 사례](https://github.com/component/textarea-caret-position) · [ProseMirror 트랜잭션 사례](https://discuss.prosemirror.net/t/replace-selection-with-new-text-without-losing-selected-state/4883) |
-| 이후 · VS Code 평문 어댑터 | 기본 실행, 렌더러 AX만, 편집기 설정만, 두 조건 모두를 비교한다. 확장 시제품은 .txt 본문에서 편집 범위와 버전을 고정하고 한 번의 문서 편집으로 교체한다. | 같은 문구가 있는 두 파일·두 줄, 지연 중 사용자 입력, 분할 창, 검색창·터미널 이탈을 검증한다. 저장한 파일의 실제 값과 Undo가 맞아야 쓰기를 허용한다. Tab 충돌이 있으면 편집기 자체 명령으로 먼저 제공하고 Tab 수락은 별도 판정한다. |
-
-**공통 UI 계약.** 추천 전 요청 0건, 클릭 한 번에 요청 1건, 복사 값 일치·원문 유지, 지연 중 대상 이탈 후 이전 쓰기 0회, 비밀번호·제외 앱 본문 읽기/요청 0회를 확인한다. 좌표는 글자 기준과 필드 가장자리 대체를 분리해 기록한다. 실패한 쓰기는 API 반환값과 실제 본문 값을 각각 남긴다. 기록은 합성 fixture에서 생성하며 회사 본문과 인증 키를 포함하지 않는다.
-
-**PR 판정.** ① 편집기별 특수 처리 파일과 등록 지점을 명시한다. ② 공통 레이어 변경이 있으면 어느 두 구현이 공유하는 계약인지 설명하고, 기존 어댑터 계약 테스트를 먼저 통과시킨다. ③ 설치본으로 Safari 추천·복사와 TextEdit Tab·⌘Z를 다시 실행한다. ④ 공통 표시·세션 타이밍을 건드리면 기존 AX/폴링 각 100회 성능 기준도 대조한다. 문서 작성 시점에는 Chrome AXRole, 브라우저 쓰기, VS Code 확장에 대한 신규 실험을 실행하지 않았다.
+For each PR, identify the adapter and registration changes. Explain shared-port changes with concrete callers and test them before integration. Require zero AI requests on badge display, one per click, zero stale writes, zero protected reads/requests, and verified source/clipboard values. Distinguish returned AX status from actual document change. A write with uncertain outcome allows zero automatic retries. Chrome AXRole, browser writes, and a VS Code extension remain planned experiments.

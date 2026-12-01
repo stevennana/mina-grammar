@@ -23,6 +23,6 @@ public enum EditorTestEvent: String {
     case readBody, request, apply, character, fieldEdge, manual, secureSkipped, excludedSkipped
     private static let enabled = CommandLine.arguments.contains("--editor-e2e")
     public func emit() {
-        if Self.enabled { FileHandle.standardError.write(Data("LG_EDITOR \(rawValue)\n".utf8)) }
+        if Self.enabled { FileHandle.standardError.write(Data("MG_EDITOR \(rawValue)\n".utf8)) }
     }
 }

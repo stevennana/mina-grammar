@@ -2,16 +2,16 @@
 import PackageDescription
 
 let package = Package(
-    name: "LightGrammar",
+    name: "MinaGrammar",
     platforms: [.macOS(.v13)],
-    products: [.executable(name: "LightGrammar", targets: ["LightGrammarApp"])],
+    products: [.executable(name: "MinaGrammar", targets: ["MinaGrammarApp"])],
     targets: [
         .target(name: "Domain"),
         .target(name: "Application", dependencies: ["Domain"]),
         .target(name: "MacIntegration", dependencies: ["Application", "Domain"]),
         .target(name: "AIIntegration", dependencies: ["Application", "Domain"]),
         .target(name: "Presentation", dependencies: ["Application", "Domain"]),
-        .executableTarget(name: "LightGrammarApp", dependencies: ["Presentation", "MacIntegration", "AIIntegration", "Application", "Domain"]),
-        .testTarget(name: "GrammarTests", dependencies: ["Domain", "Application", "AIIntegration", "MacIntegration", "LightGrammarApp"])
+        .executableTarget(name: "MinaGrammarApp", dependencies: ["Presentation", "MacIntegration", "AIIntegration", "Application", "Domain"]),
+        .testTarget(name: "GrammarTests", dependencies: ["Domain", "Application", "AIIntegration", "MacIntegration", "MinaGrammarApp"])
     ], swiftLanguageModes: [.v5]
 )

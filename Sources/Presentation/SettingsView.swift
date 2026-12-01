@@ -8,11 +8,11 @@ public struct ConnectionPreferences {
         case automatic, openai, keychain, environment, examples
         var title: String {
             switch self {
-            case .automatic: return "자동 (환경 변수 또는 예제)"
-            case .openai: return "OpenAI 호환 API"
+            case .automatic: return "Automatic (environment or examples)"
+            case .openai: return "OpenAI-compatible API"
             case .keychain: return "Claude API"
-            case .environment: return "Claude 환경 변수"
-            case .examples: return "로컬 예제"
+            case .environment: return "Claude environment variables"
+            case .examples: return "Local examples"
             }
         }
     }
@@ -61,67 +61,67 @@ public struct SettingsView: View {
         VStack(alignment: .leading) {
             TabView {
                 Form {
-                    Picker("연결 방식", selection: $draft.mode) {
+                    Picker("Connection", selection: $draft.mode) {
                         ForEach(ConnectionPreferences.Mode.allCases, id: \.self) { Text($0.title).tag($0) }
                     }
                     .onChange(of: draft.mode) { _ in apiKey = ""; error = nil }
                     if draft.mode == .openai {
                         TextField("Base URL", text: $draft.baseURL, prompt: Text("https://api.openai.com/v1"))
                         HStack {
-                            TextField("모델 ID", text: $draft.openAIModel)
-                            Button(lookup == nil ? "모델 목록…" : "조회 중…") {
+                            TextField("Model ID", text: $draft.openAIModel)
+                            Button(lookup == nil ? "Models…" : "Loading…") {
                                 if catalog.isEmpty { lookup = UUID() } else { pickingModel = true }
                             }.disabled(lookup != nil)
                             .popover(isPresented: $pickingModel) {
                                 VStack {
-                                    TextField("모델 검색", text: $search)
+                                    TextField("Search models", text: $search)
                                     List(catalog.filter { search.isEmpty || $0.localizedCaseInsensitiveContains(search) }, id: \.self) { id in
                                         Button(id) { draft.openAIModel = id; pickingModel = false }
                                             .buttonStyle(.plain)
                                     }
                                     HStack {
-                                        Text("모델 \(catalog.count)개").foregroundStyle(.secondary)
+                                        Text("\(catalog.count) models").foregroundStyle(.secondary)
                                         Spacer()
-                                        Button("새로고침") { pickingModel = false; lookup = UUID() }
+                                        Button("Refresh") { pickingModel = false; lookup = UUID() }
                                     }
                                 }.padding().frame(width: 360, height: 320)
                             }
                         }
                     } else if draft.mode == .keychain {
-                        TextField("모델 ID", text: $draft.claudeModel)
+                        TextField("Model ID", text: $draft.claudeModel)
                     }
                     if draft.mode == .openai || draft.mode == .keychain {
-                        SecureField("API 키", text: $apiKey, prompt: Text(draft.mode == .openai ? "저장된 키 또는 같은 서버의 TOKEN 사용" : "저장된 키를 유지하려면 비워 두세요"))
+                        SecureField("API key", text: $apiKey, prompt: Text(draft.mode == .openai ? "Use saved key or TOKEN for this endpoint" : "Leave blank to keep the saved key"))
                     } else if draft.mode != .examples {
-                        Text("터미널에서 실행하면 ANTHROPIC_API_KEY와 ANTHROPIC_BASE_URL을 읽습니다.").foregroundStyle(.secondary)
+                        Text("Launch from a terminal to use ANTHROPIC_API_KEY and ANTHROPIC_BASE_URL.").foregroundStyle(.secondary)
                     }
-                }.formStyle(.grouped).tabItem { Label("AI 연결", systemImage: "network") }
-                StyleSettings(styles: $draft.styles, chooseApp: chooseApp, appName: appName).tabItem { Label("문체", systemImage: "text.quote") }
+                }.formStyle(.grouped).tabItem { Label("AI Connection", systemImage: "network") }
+                StyleSettings(styles: $draft.styles, chooseApp: chooseApp, appName: appName).tabItem { Label("Style", systemImage: "text.quote") }
                 Form {
                     HStack {
-                        Text("손쉬운 사용")
+                        Text("Accessibility")
                         Spacer()
-                        if trusted { Text("허용됨").foregroundStyle(.secondary) }
-                        else { Button("권한 요청") { trusted = permission(true) } }
+                        if trusted { Text("Allowed").foregroundStyle(.secondary) }
+                        else { Button("Request permission") { trusted = permission(true) } }
                     }
-                    Section("제외할 앱") {
+                    Section("Excluded apps") {
                         ForEach(draft.excluded.sorted(), id: \.self) { id in
-                            HStack { Text(id); Spacer(); Button("제거") { draft.excluded.remove(id) } }
+                            HStack { Text(id); Spacer(); Button("Remove") { draft.excluded.remove(id) } }
                         }
-                        Button("앱 추가…") {
+                        Button("Add app…") {
                             if let id = chooseApp() {
                                 draft.excluded.insert(id)
                             }
                         }
                     }
-                }.formStyle(.grouped).tabItem { Label("편집기", systemImage: "text.cursor") }
-                DiagnosticsView(diagnostics: diagnostics, export: export).tabItem { Label("진단", systemImage: "stethoscope") }
+                }.formStyle(.grouped).tabItem { Label("Editor", systemImage: "text.cursor") }
+                DiagnosticsView(diagnostics: diagnostics, export: export).tabItem { Label("Diagnostics", systemImage: "stethoscope") }
             }
             if let error { Text(error).foregroundStyle(.red).padding(.horizontal) }
             HStack {
                 Spacer()
-                Button("취소", action: close).keyboardShortcut(.cancelAction)
-                Button("저장") {
+                Button("Cancel", action: close).keyboardShortcut(.cancelAction)
+                Button("Save") {
                     error = save(draft, apiKey.trimmingCharacters(in: .whitespacesAndNewlines))
                     if error == nil { close() }
                 }.keyboardShortcut(.defaultAction)
@@ -134,7 +134,7 @@ public struct SettingsView: View {
                                            apiKey.trimmingCharacters(in: .whitespacesAndNewlines))
                 guard !Task.isCancelled, lookup == ticket else { return }
                 catalog = ids
-                error = ids.isEmpty ? "서버가 반환한 모델이 없습니다. 모델 ID를 직접 입력하세요." : nil
+                error = ids.isEmpty ? "No models returned. Enter a model ID manually." : nil
                 search = ""
                 pickingModel = !ids.isEmpty
             } catch let failure {

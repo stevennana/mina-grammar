@@ -3,7 +3,7 @@ import AIIntegration
 import Application
 import MacIntegration
 import Testing
-@testable import LightGrammarApp
+@testable import MinaGrammarApp
 
 private struct FixtureTarget: EditorTarget {
     let diagnosticEditor = DiagnosticEditor.textEdit

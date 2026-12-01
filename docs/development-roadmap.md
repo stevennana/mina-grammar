@@ -1,135 +1,56 @@
-# Light Grammar 개발 단계와 테스트 계획
+# Mina Grammar roadmap and acceptance criteria
 
-[개발 설계서](development-design.md)의 F1~F7과 비기능 요구사항을 검증 가능한 여섯 단계로 나눈다. 이번 범위는 TextEdit 일반 텍스트다. 다른 편집기는 후속 요청 시 별도 어댑터와 UI 인수 사례를 추가한다. 단계별 완료 여부는 아래 검증 기록을 기준으로 판단한다. 1단계부터 4단계까지는 공급자 API 키 없이 진행할 수 있다.
+## Current scope
 
-## 현재 기준과 다음 개발 대상
+Version 0.0.9 introduces the Mina Grammar brand and English interface. TextEdit plain text is the verified direct-edit surface. Safari standard textareas and basic contenteditable fields are covered for suggestions and copy. New editors receive a separate adapter, fixtures, and support decision. Track evidence, open goals, and limitations in the [support register](editor-support-register.md). The next editor experiment is the [Chrome cold-start AXRole comparison](editor-expansion-plan.md#implementation-sequence).
 
-편집기가 늘어날 때마다 [지원 대장과 제한 정책](editor-support-register.md)에 목표·한계·판정 증거를 추가한다. 복사 전용 결과는 우상단 C로 표시한다. 다음 공통 작업은 강제 제외 판정이며 Chrome AXRole 실험을 첫 후속 기록으로 연결한다.
+## Release history
 
-Chrome·Safari·VS Code의 후보별 실측 결과와 확장 순서는 [편집기 E2E 가능성 검토](editor-e2e-feasibility.md)에 기록했다. 현재 직접 적용 지원 범위는 TextEdit 일반 텍스트다. 0.0.8에서 [공통 하네스와 Safari 추천·복사 회귀](safari-e2e-0.0.8.md)를 추가했다. 다음 구현은 [Chrome 기본 실행 AXRole 비교 실험](editor-expansion-plan.md#6-실행-순서와-중단-기준)이다. 통과 후 브라우저 textarea 쓰기, VS Code 평문 어댑터 순서로 검토한다.
-
-2026-12-01 기준 · 버전 0.0.6 · 최종 UI 변경 `1f52595`. 아래 판정은 누적 검증 기록에 근거한다. 기준 환경은 macOS 15.6.1, Apple Silicon, TextEdit 일반 텍스트다.
-
-| 버전 | 구현한 기능 | 확인한 결과 |
+| Version | Delivered | Verified outcome |
 |---|---|---|
-| 0.0.1 | 메뉴 막대 앱, 문장 옆 버튼, 한→영 번역·영→영 교정 및 다듬기, 로컬 DMG | 실제 AI 제안을 가운데 줄에 적용하고 줄바꿈 보존·⌘Z 복원을 확인했다. 앱·문서·커서 이동 시 오래된 제안을 폐기하고 스크롤 시 열린 카드를 유지하는 흐름도 검증했다. |
-| 0.0.2 | 독립 설정 창, Claude와 OpenAI 호환 API, 서버별 키체인 저장 | 로컬 호환 서버에서 설정 저장 → 인증 요청 → TextEdit 적용·복원을 확인했다. |
-| 0.0.3 | 모델 목록 조회·검색, OpenRouter 환경 변수 연결 | 실제 모델 목록에서 Gemini 모델을 선택해 TextEdit 교정·적용·복원을 확인했다. |
-| 0.0.4 | 편집 가능한 문체 프로필, 전체 기본과 앱별 재정의 | 직접 입력과 TextEdit에서 서로 다른 문체가 적용되고 재정의 해제 시 기본 문체로 돌아옴을 확인했다. |
-| 0.0.5 | Tab으로 준비된 추천 적용 | 대상 문장만 교체되고, 팝업이 닫히거나 커서가 이동한 뒤에는 일반 탭이 입력됨을 확인했다. |
-| 0.0.6 | 오류별 복구 안내, 로컬 진단 로그·JSONL 내보내기 | 실패 → 재시도 → Tab 적용 → ⌘Z를 실행했다. 내보낸 파일에서 실패와 성공이 같은 작업 ID로 연결됨을 확인했다. 실호출 포함 자동 테스트 21개 통과 기록이 있다. 마지막 탭 순서는 AI 연결 → 문체 → 편집기 → 진단으로 설치본에서 확인했다. |
+| 0.0.1 | Menu bar app, inline suggestions, translation, correction, refinement, targeted edit, and local DMG | Installed copy translated the middle line, kept both line breaks, and restored it with one undo. Tested stale response rejection and scroll tracking. |
+| 0.0.2 | Dedicated settings, Anthropic and OpenAI-compatible APIs, endpoint-specific Keychain items | A local compatible server accepted the saved credentials and returned a correction that applied and undid in TextEdit. |
+| 0.0.3 | Searchable model list and OpenRouter environment integration | Selected Gemini from the live catalog and corrected a sentence in TextEdit. |
+| 0.0.4 | Editable styles, a global default, and per-app overrides | Compose and TextEdit used different styles, and removing the override restored inheritance. [Style report](writing-style-profiles.md) |
+| 0.0.5 | Tab acceptance | Tab replaced one target. After moving the caret, Tab inserted an ordinary tab at the new location. |
+| 0.0.6 | Local incident journal and scoped JSONL export | Failure, retry, Tab, undo, and file export passed. Failure and recovery shared an operation ID. The feature build passed 21 tests. The settings order became AI Connection, Style, Editor, Diagnostics. [Diagnostics](error-reporting.md) |
+| 0.0.7 | Notification and polling latency measurements, faster polling for open cards | Both paths passed 100/100 samples on macOS 15.6.1 arm64. Interruptions were simulated at the user's request. Verified installed editing and diagnostic recovery. [Measurements](popup-performance-0.0.7.md) |
+| 0.0.8 | Safari adapter, reusable installed-app tests, copy-only marker, configurable local branding | Fifteen fixture cases and a real-provider Safari case passed. TextEdit retained direct Apply and Undo. [Safari report](safari-e2e-0.0.8.md) |
 
-### 0.0.7 검증 결과
+## Milestones and gates
 
-TextEdit 설치본에서 AX 알림과 강제 폴링을 각각 100회 측정해 세 지연 목표를 통과했다. 중단·복귀는 사용자 선택에 따라 모의 알림과 편집기 포트로 검증했고, 설치본에서 글쓰기·단축키·실패 복구·진단 내보내기를 회귀 시험했다. [표본 수, p50·p95·최댓값 및 검증 범위](popup-performance-0.0.7.md)
-
-### 개발 순서와 남은 판정
-
-로컬 빌드의 성능·모의 복귀·설치본 회귀 기준은 아래와 같다. 설치 환경 검증은 3번으로 추적한다. 새 편집기의 개발 순서는 위 확장 설계를 따른다. 다른 편집기는 후속 요청 시 추가한다.
-
-1. **반응 시간 기준선 측정.** MacIntegration의 편집 이벤트, Application의 분석·요청 시작, Presentation의 실제 표시·숨김에 단조 시계 측정점을 둔다. 기준 Mac·OS·빌드, 1,000자 이내 합성 문장으로 경로별 100회 측정해 p50·p95·최댓값과 누락 건수를 남긴다. p95 통과 목표는 분석 시작→버튼 표시 150ms, 클릭→로딩 표시 100ms, 편집 위치 이탈→팝업 숨김 100ms다. 500ms 입력 안정화와 네트워크 대기는 별도 구간이다. OS 알림과 폴링 경로를 분리하고 입력 시각을 관측하지 못한 표본은 알림 수신 이후 부분 측정으로 표시한다. 초과 시 해당 레이어를 수정해 같은 조건으로 재측정한다. 측정에는 이벤트 종류와 시각만 사용한다.
-2. **중단·복귀와 회귀.** 0.0.7에서는 로딩 중과 결과 표시 중에 잠금·잠자기 알림을 주입하고 편집기 권한을 모의 전환한다. 복귀 후 과거 카드 재표시와 오래된 추천 적용은 0건이어야 한다. 권한이 없는 동안 직접 입력·복사가 가능하고 재부여 후 새 인라인 요청이 성공해야 한다. 최종 설치본으로 번역·교정·다듬기, 문체 상속, Tab·⌘Z, 실패 후 재시도·진단 파일 파싱을 반복한다.
-3. **설치 환경 확대와 공개 배포.** 로컬 서명 DMG는 현재 Mac에서 검증했다. 별도 깨끗한 환경의 첫 설치, 업데이트 후 설정·키체인·권한 유지, 최소 선언 버전인 macOS 13의 실행은 미검증이다. Developer ID 서명·공증과 공개 채널 다운로드 후 검증은 멤버십 가입 후 진행한다. 그동안 로컬 검증을 계속한다.
-
-각 작업은 빌드·환경·조작·관찰값·통과 여부를 남긴다. 현재 회귀 범위는 Tab 적용, 커서 이동 후 일반 Tab, Esc 닫기, ⌘Z 복원이다. 마우스 없는 전체 조작과 화면 낭독기 지원은 제품 범위에서 제외한다. 화면 확대 시 팝업 배치 점검은 기존처럼 선택 항목으로 둔다. 위 지연 수치는 측정 목표다.
-
-## 5단계 · 다듬기 및 오류 복구
-
-목표는 TextEdit 일반 텍스트에서 영어 제안을 신뢰하고 적용할 수 있고, 공급자 요청이 실패해도 사용자가 원문을 보존한 채 복구할 수 있는 것이다. 다듬기 카드에는 원문의 삭제 단어와 제안의 추가 단어를 표시한다. 설정 문제·호출 제한·일시적 오류·불완전한 응답에 따라 복구 동작을 선택한다.
-
-| 순서 | 개발 작업 | 완료 기준 |
+| Stage | Deliverable | Gate |
 |---|---|---|
-| 1. 다듬기 인수 사례 | 정상 영어 문장을 선택해 기존 ‘다듬기’ 흐름을 실행한다. 실제 UI에서 발견되는 모드 선택·변경 표시·적용 문제를 수정한다. | 세 줄 문서의 가운데 문장만 다듬고 ⌘Z 한 번으로 원문을 복원한다. 실제 공급자 결과에서 이름·수량·기한·부정·약속 강도를 원문과 대조한다. 동일 결과는 고정 응답으로 재현해 ‘수정할 부분이 없습니다’와 적용 버튼 부재를 확인한다. |
-| 2. 공급자 오류와 복구 동작 | Application에 공급자 공통 실패 유형과 복구 동작을 정의한다. AIIntegration에서 응답·전송 오류를 변환하고 Presentation은 한국어 안내와 해당 동작을 표시한다. | 인증·모델 설정 문제는 현재 연결 방식에 맞는 설정 안내, 호출 제한은 재시도 가능 시점 안내(서버가 제공할 때), 네트워크 단절·시간 초과·일시적 서버 오류는 사용자 재시도를 제공한다. 불완전하거나 해석할 수 없는 결과는 적용할 수 없어야 한다. |
-| 3. 실패 후 성공과 세션 경합 검증 | 모의 전송으로 401·403·429·5xx, 시간 초과, 잘린 응답을 재현하고 어댑터 변환을 계약 테스트한다. 실제 앱에서는 실패 후 성공하는 시험 공급자로 오류 카드부터 복구까지 조작한다. | 실패 직후 문서가 그대로이고, 같은 위치에서 재시도 한 번당 요청 한 건만 발생한다. 대기 중 커서·문서 이동 또는 닫기 후 도착한 응답은 카드·문서에 영향을 주지 않는다. 최종 빌드에서 실제 공급자로 한→영, 영→영 교정·다듬기 UI를 다시 확인한다. |
+| 1. Editor feasibility | An AX probe and an app/version/input support matrix | Observe reads, anchors, scrolling, partial writes, preserved boundaries, and undo. Record direct apply, copy only, or manual input separately. |
+| 2. Layer contracts | Package targets, ports, and session transitions | Exercise start, close, cancel, late responses, and double apply with fixtures. Close one card and open another in the UI. Only the latest result may remain. |
+| 3. Detection and placement | F1–F4 from the [design](development-design.md) | Verify mixed-language text, IME composition, emoji, wrapping, scrolling, and multiple screens. Secure/excluded body reads and automatic badge AI requests must be zero. |
+| 4. Card and safe editing | F5–F7 and the complete local UI flow | Select the second of two identical sentences, apply once, and undo. Move or edit during a request and confirm zero stale writes. Exercise copy-only, manual entry, unchanged results, mode switching, and pause. |
+| 5. AI quality and recovery | Replaceable provider implementation, three writing modes, and typed errors | Test auth, limits, timeout, cancellation, invalid responses, and retry. Compare meaning and tone on synthetic tasks. Confirm the original survives failure and the export excludes sensitive data. |
+| 6. Performance, interruption, and distribution | Versioned macOS release and a compatibility report | Measure UI latency, verify interruption and recovery, install the final artifact, and run the actual editor acceptance paths. Public-channel verification follows signing and notarization. |
 
-**레이어 경계.** HTTP 상태 코드와 공급자별 응답 필드는 AIIntegration에서 해석한다. 설정을 여는 동작은 앱 조립부가 연결하고 팝업은 Application이 정한 복구 동작을 표시한다. TextEdit의 읽기·범위 교체는 기존 어댑터가 담당한다.
+Stages 1–4 can run without a company API key. Each stage includes the corresponding installed UI journey. Record build, OS/editor versions, input, expected and observed outcome, and pass/fail. An unexecuted required path keeps its gate open. Use the [popup test cases](popup-lifecycle.md#acceptance-tests) for stages 3 and 4.
 
-**5단계 판정 · 통과.** macOS 15.6.1 arm64의 개발 번들에서 다음 결과를 확인했다.
+## Stage 5 evidence
 
-| 경로 | 관찰 결과 |
-|---|---|
-| 실제 다듬기 | ‘It is possible that Mina may deliver 12 units by Friday, but she cannot promise delivery.’에서 ‘Mina may deliver 12 units by Friday, but cannot guarantee it.’을 제안했다. 이름·수량·기한·가능성과 부정이 유지됐고 해당 줄만 교체한 뒤 ⌘Z로 복원했다. |
-| 실제 교정·번역 | 같은 최종 빌드에서 ‘She have’ → ‘She has’를 적용하고, 한글 요청이 금요일 초안 공유 요청으로 번역돼 선택 범위에 적용됨을 확인했다. |
-| 오류 카드 → 복구 | 로컬 예제 공급자의 첫 요청을 실패시켰다. 원문 유지 → ‘다시 시도’ 한 번 → 제안 표시 → 적용 → ⌘Z를 확인했다. 재시도 응답을 10초 지연시킨 별도 실행에서는 다른 줄로 이동한 뒤에도 이전 결과가 나타나지 않았다. 동일 문장 예제에서는 변경 없음 안내만 표시됐다. |
-| 계약 테스트 | 실호출 포함 자동 테스트 10개 통과. 모의 전송으로 HTTP 400·401·403·404·429·5xx, 오프라인·시간 초과, 잘린 응답·잘못된 형식, Retry-After 초·날짜 형식을 검사했다. 공통 공급자 계약과 요청 본문의 대상 문장도 확인했다. |
+The refinement card shows removed and added words. Configuration errors lead to connection guidance. A supplied Retry-After date controls retry availability. A partial or unparseable response cannot be applied. Application owns failure categories, the provider adapter interprets HTTP, and the TextEdit adapter performs a revalidated range write.
 
-다음 개발 대상은 6단계의 성능·중단 복귀·정식 배포다. 팝업 종료 지연 p95와 잠금·절전·권한 철회는 후속 검증으로 계속 추적한다.
+- Actual refinement shortened “It is possible that Mina may deliver 12 units by Friday, but she cannot promise delivery.” to “Mina may deliver 12 units by Friday, but cannot guarantee it.” The name, quantity, deadline, possibility, and qualification survived. Only the selected line changed and undo restored it.
+- The same build changed “She have” to “She has” and translated a Korean request into an English request for a draft by Friday.
+- A controlled first failure preserved the original. One retry produced a proposal, Apply succeeded, and undo restored the sentence. A delayed retry delivered after a line change never resurfaced. A fixed unchanged result showed no Apply action.
+- Ten tests passed at that gate, including live calls and transport fixtures for 400, 401, 403, 404, 429, 5xx, offline, timeout, truncated and invalid replies, Retry-After dates/seconds, and the request contract.
 
-## 6단계 개발 계획 · 성능, 중단 복귀, 정식 배포
+## Stage 6 and outstanding work
 
-진행 중 · 0.0.7까지 로컬 서명 DMG로 설치 검증했다. Developer ID 가입·공증은 후속 공개 배포에서 진행한다. 지원할 편집기는 TextEdit 일반 텍스트다. 버전은 저장소의 VERSION 파일을 사용한다. 최소 OS 선언은 macOS 13이며 실제 UI 검증 환경은 macOS 15.6.1 Apple Silicon이다.
+1. **Latency.** Instrument monotonic event times without text or keys. Report p50, p95, maximum, and misses per path. Targets are analysis → badge 150 ms, click → loading 100 ms, departure → hide 100 ms at p95. Separate the 500 ms stability interval, network delay, notification delivery, and polling. Mark partial measurements when the initiating event is unavailable. The 0.0.7 baseline and 0.0.8 regression passed.
+2. **Interruptions.** Exercise loading and ready cards with simulated lock, sleep, and permission changes. Old cards and writes must stay invalid after resumption. Manual compose works without editor permission. Regranting permission must allow a new inline session. The user's Mac remained unlocked with its permissions intact.
+3. **Installed regression.** Repeat translation, correction, refinement, inherited styles, Tab and undo, failure/retry, and diagnostic export parsing. Keep Esc and native Tab at a new position working. Full keyboard-only operation and screen-reader support are outside product scope. Magnified placement remains an optional check.
+4. **Packaging.** Produce a versioned read-only DMG containing the signed app and an Applications link. Record version, CPU, verified OS, signing status, and checksums. The local workflow uses ad hoc signing. The planned public path uses Developer ID, notarization, and a stapled ticket.
+5. **Distribution.** Test first install on a clean Mac, update from an older build, saved preferences, Keychain, AX permission, and relaunch. Download the exact published artifact, eject the image, and run the writing flows in the installed copy. The minimum declared OS is 13. Verification on macOS 13, a separate clean environment, and public distribution remain outstanding. Additional editors and automatic updates have separate scopes.
 
-| 순서 | 개발 내용과 레이어 | 통과 기준 |
-|---|---|---|
-| 6.1 반응 시간 계측 | 입력 원문·키 대신 단조 시계의 시각과 이벤트 종류를 기록한다. MacIntegration의 대상 변경과 Presentation의 실제 패널 표시·숨김을 연결해 지연 구간을 나눈다. | 기준 Mac·OS·빌드를 기록하고 1,000자 이내 합성 문장으로 경로별 100회 측정한다. p95 목표는 분석 시작→버튼 표시 150ms, 클릭→로딩 표시 100ms, 편집 위치 이탈→팝업 숨김 100ms다. 입력 정지 대기 500ms, 공급자 응답 시간, 알림 누락에 따른 폴링 경로를 따로 보고한다. |
-| 6.2 중단·복귀 | 로딩 또는 결과 표시 중 화면 잠금, 잠자기, 손쉬운 사용 권한 철회를 각각 재현한다. 누락된 종료·재개 처리는 기존 세션 정책과 macOS 어댑터에서 보완한다. | 중단 후 이전 카드·적용 동작이 사라진다. 복귀·권한 재부여 후 과거 응답이 원문을 바꾸지 않고 새 호출에서만 추천을 받는다. 권한이 없는 동안 직접 입력·복사를 확인한다. |
-| 6.3 설치본 핵심 흐름 회귀 | 성능·복귀 변경 후 로컬 DMG 설치본에서 번역·교정·다듬기, 문체 상속, 실패→재시도와 진단 파일 내보내기를 반복한다. | 준비된 제안에 Tab을 누르면 한 번만 적용되고, 커서 이동 후에는 일반 탭이 입력된다. Esc 닫기와 ⌘Z 복원을 확인한다. |
-| 6.4 릴리스 패키징 | 버전·빌드 번호와 서명 방식을 명시하는 릴리스 빌드 경로를 만든다. 제안 채널은 기존 저장소의 GitHub Releases, 산출물은 `LightGrammar-<버전>.dmg`이다. Developer ID로 서명한 앱과 Applications 폴더 바로가기를 읽기 전용 DMG에 담는다. DMG를 서명·공증하고 공증 티켓을 첨부한 최종 파일을 검증한다. | 서명·공증 결과, 지원 CPU와 실제 검증 OS, 설치 방법을 기록한다. 실제 키·사내 URL을 포함하지 않는 동일 파일을 설치 검증과 배포에 사용한다. |
-| 6.5 설치·업데이트·배포 | 새 Mac 또는 깨끗한 macOS 환경에서 첫 설치·권한 설정·AI 연결을 확인하고 기존 버전에서 업데이트한다. 검증한 파일을 확정된 채널에 게시한다. | 채널에서 내려받은 DMG를 열어 앱을 Applications로 드래그하고, DMG를 추출한 뒤 설치된 앱을 실행한다. TextEdit에서 번역·교정·다듬기, 적용·⌘Z를 확인한다. 업데이트 후 설정·키체인·권한 상태와 재실행 결과를 기록하고 설치 가능한 릴리스 링크를 남긴다. |
+## Acceptance fixtures and historical observations
 
-6.1~6.3은 현재 개발 환경으로 시작한다. 릴리스 준비 시 배포 채널과 대상 CPU·OS를 확정하고 해당 채널의 서명·공증 자격 및 검증 환경을 확인한다. macOS 13 지원을 표기하려면 해당 버전의 설치·실행 결과도 확보한다. 다른 편집기 지원과 자동 업데이트 기능은 후속 요청 범위다.
+For translation, preserve the polite request for a draft by Friday. For correction, change only the incorrect verb in “She have sent the report.” For refinement, “We may deliver 12 units by Friday” may remain unchanged. Never turn possibility into a promise. For race tests, change the target date while a request is in flight and deliver its original response last.
 
-## 단계별 목표와 완료 기준
+Initial tests on macOS 15.6.1 arm64 verified mixed Korean/English and UTF-16 ranges, request replacement, endpoint validation, and three synthetic live requests. In the early UI build, Compose corrected “He write reports every Monday.” and copied the exact result. Translation returned “Please send me the draft by Thursday.” Once Accessibility was enabled, a three-line TextEdit test exposed a trailing newline being replaced. After the range fix, both neighbors survived and one undo restored the original. The same case passed after isolating TextEdit behavior behind the adapter.
 
-| 단계 | 목표와 산출물 | 테스트할 기능과 방법 | 완료 기준 |
-|---|---|---|---|
-| 1. 편집기 호환성 조사 | macOS Accessibility 실험 도구와 앱·버전별 지원표를 만든다. | TextEdit 일반 텍스트 문서에서 문장 읽기, 오류 범위 좌표, 스크롤 추적, 부분 교체, 실행 취소를 직접 확인한다. 서로 다른 줄에 있는 문장과 이모지를 포함한 문장을 사용한다. | 편집기별로 직접 적용·복사 전용·수동 입력 중 가능한 경로를 기록한다. 직접 적용 대상으로 분류한 편집기는 주변 서식을 유지하고 ⌘Z 한 번으로 원문이 복원돼야 한다. |
-| 2. 레이어와 편집 세션 구축 | Swift 타깃, 포트, 상태 전이를 구현해 가짜 편집기와 가짜 제안 공급자로 실행한다. | 단위·계약 테스트로 요청 시작, 닫기, 취소, 역순 응답, 중복 적용을 재현한다. 타깃 의존성을 설계서의 허용 방향과 대조한다. | AX 권한이나 API 키 없이 테스트를 실행할 수 있다. 새 요청보다 늦게 도착한 이전 응답은 표시되지 않고 적용을 두 번 눌러도 쓰기는 한 번만 발생한다. |
-| 3. 문장 감지와 버튼 표시 | F1~F4를 구현해 작성 중인 문장 옆에 적절한 버튼을 표시한다. | 한글·한영 혼용 문장, 영어 오류, 사용자가 선택한 정상 영어로 모드를 검사한다. 실제 편집기에서 한글 조합, 이모지, 줄바꿈, 스크롤, 화면 간 창 이동을 재현한다. 보안 필드·제외 앱의 본문 읽기 횟수와 제안 요청 횟수를 계측한다. | 입력이 멈추면 올바른 대상에 버튼 하나가 뜨고 화면 밖으로 나가면 숨는다. 보안 필드와 제외 앱의 본문 읽기는 0회이며 버튼 표시만으로 발생한 제안 요청도 0회다. |
-| 4. 팝업과 안전한 적용 | F5~F7의 로컬 흐름을 연결해 가짜 제안으로 첫 시연 가능한 앱을 만든다. | 버튼 클릭, 로딩, 변경 강조, 모드 전환, 동일 문장 결과, 적용·복사·Esc를 확인한다. 동일 문장이 두 번 있는 문서에서 두 번째 문장만 교체한다. 응답 대기 중 입력·문서 전환, 쓰기 미지원, 좌표 미제공, 일시정지도 재현한다. | 지원 편집기에서는 목표 범위만 바뀌고 계속 입력할 수 있다. 원문이나 필드가 바뀌면 쓰기 0회, 쓰기 미지원이면 복사 가능, 읽기 미지원이면 수동 입력 가능, 일시정지하면 관찰이 해제된다. |
-| 5. AI 공급자 연동과 언어 품질 | SuggestionProvider 계약에 맞춰 공급자 어댑터를 연결하고 한→영 번역, 영→영 교정·다듬기를 실제 제안으로 제공한다. | 모의 HTTP로 인증 실패, 호출 제한, 20초 시간 초과, 잘못된 응답, 재시도를 재현한다. 요청 본문·로그·키 저장 위치를 검사한다. 가짜 공급자와 실제 어댑터에 같은 계약 테스트를 적용하고, 실제 공급자 연결에서는 합성 업무 문장으로 아래 인수 사례를 평가한다. | 화면·유스케이스 변경 없이 공급자 구현을 교체할 수 있고 세 모드가 실제 공급자에서 동작하고 의미 보존 사례를 통과한다. 실패 시 원문을 유지하고 원인에 맞는 복구 동작을 제공한다. 대상 문장과 작업 옵션만 전송하며 원문·제안·키가 로그에 남지 않는다. |
-| 6. 성능·복귀 검증과 macOS 앱 배포 | 버전을 부여한 서명 릴리스와 지원 환경별 검증 결과를 만든다. | 기준 Mac·OS에서 1,000자 이내 입력으로 지연을 각 100회 측정한다. 핵심 단축키와 중단·복귀를 검증하고 새 Mac에서 설치, 권한 부여·철회, 업데이트 후 재실행을 확인한다. | 분석 시작→버튼 표시 p95 ≤ 150ms, 클릭→로딩 표시 p95 ≤ 100ms를 목표로 판정한다. 입력 정지 대기와 네트워크 시간은 별도 기록한다. 설치 빌드에서 TextEdit 인수 사례와 핵심 단축키 동작을 확인한 뒤 릴리스를 배포하고 사용자가 배포 채널에서 받아 설치할 수 있는지 확인한다. |
-
-## 단계 통과에 필요한 UI E2E
-
-3·4단계에서는 [팝업 수명주기 인수 사례](popup-lifecycle.md#6-단계-통과를-위한-ui-e2e)도 실행한다.
-
-각 단계의 완료 판정에는 그 변경이 사용자에게 드러나는 경로의 UI E2E 통과를 포함한다. 해당 버전의 앱을 빌드하고 화면에 띄운 뒤 실제 컨트롤을 조작해 최종 상태를 확인한다. 검증 기록에는 단계, 빌드, 환경, 입력, 기대 결과, 실제 관찰 결과, 통과 여부를 남긴다. 필수 UI 경로가 미실행이거나 실패한 단계는 열린 상태로 유지한다.
-
-| 단계 | 필수 UI 관찰 |
-|---|---|
-| 1 | 지원할 편집기에서 시험 문장을 열고 앱별 지원 수준에 맞게 읽기·표시·복사 또는 적용과 실행 취소를 확인한다. |
-| 2 | 로컬 예제 공급자로 팝업을 열고 닫은 뒤 새 요청을 실행해 최종 화면에 최신 제안만 남는지 확인한다. |
-| 3 | 편집기에서 글을 입력하고 스크롤해 문장 옆 버튼의 출현·위치 변경·숨김을 확인한다. |
-| 4 | 버튼으로 추천을 열어 적용하고 대상 편집기의 실제 내용을 비교한다. 원문 변경 시 잘못된 교체가 발생하지 않는지도 확인한다. |
-| 5 | 실제 공급자를 연결해 번역·교정·다듬기를 UI로 실행하고, 결과와 복사 또는 적용 값을 확인한다. |
-| 6 | 배포 채널에서 받은 앱을 설치해 대상 편집기에서 동일한 흐름을 수행한다. |
-
-## 반복 사용할 인수 사례
-
-| 상황 | 입력과 조작 | 기대 결과 |
-|---|---|---|
-| 한국어 번역 | ‘금요일까지 초안 공유해 주실 수 있을까요?’에서 영어로 버튼 클릭 | 초안 공유 요청, 금요일 기한, 정중한 어조가 유지된다. 영어 표현은 여러 답을 허용한다. |
-| 영어 교정 | ‘She have sent the report.’의 교정 제안을 적용 | ‘have’가 ‘has’로 바뀌고 주변 문장은 보존된다. 로컬 검사기가 자동 검출했는지와 AI 공급자가 올바르게 교정했는지를 별도로 기록한다. |
-| 영어 다듬기 | ‘We may deliver 12 units by Friday.’를 선택해 다듬기 실행 | 수량 12와 금요일이 유지되고 가능성이 확약으로 바뀌지 않는다. 원문이 적절해 수정 제안이 없는 결과도 허용한다. |
-| 오래된 제안 | 버튼을 누른 직후 대상 문장의 날짜를 수정한 다음 이전 응답을 도착시킨다. | 이전 응답으로 팝업이나 원문이 덮어써지지 않는다. |
-
-자동 테스트는 매 변경마다 가짜 어댑터로 반복한다. 실제 편집기·공급자 인증·배포 빌드가 필요한 검사는 해당 단계에서 수행하고 빌드, OS, 편집기 버전, 기대값, 관찰 결과를 함께 기록한다. 실행 전인 검사는 미검증으로 표시한다.
-
-
-## 초기 개발 빌드 검증 기록
-
-| 범위 | 확인 결과 |
-|---|---|
-| 로컬 빌드 | macOS 15.6.1 arm64에서 Swift 패키지 빌드, 개발용 앱 번들 서명 검증, 메뉴 막대 앱 프로세스 시작을 확인했다. |
-| 자동 테스트 | 한영 혼용과 UTF-16 범위, 오래된 요청 응답 폐기, HTTPS 엔드포인트 검증이 통과했다. |
-| 실제 공급자 | 환경 변수로 설정된 Anthropic 호환 엔드포인트에 합성 문장 3개를 전송했다. 교정 결과 및 번역·다듬기의 대상과 기한을 확인했다. |
-| 편집기 검증 | 초기에는 권한 부여를 기다렸다. 이후 TextEdit 일반 텍스트의 인라인 적용과 실행 취소를 검증했다. 결과는 아래 UI 검증 기록에 있다. |
-| 배포 | 개발용 번들을 생성했다. 배포 채널에서 설치하는 정식 릴리스, 성능 측정은 남아 있다. |
-
-### 2026-12-01 실제 UI 검증
-
-macOS 15.6.1 arm64에서 0.1.0 개발 앱 번들을 재빌드해 직접 입력창을 열었다. 실행 경로는 `.build/LightGrammar.app/Contents/MacOS/LightGrammar --compose -provider environment`이다.
-
-| 경로 | 조작과 관찰 결과 | 판정 |
-|---|---|---|
-| 영어 교정 → 복사 | 입력창에 ‘He write reports every Monday.’를 넣고 ‘제안 보기’를 눌렀다. 팝업에 ‘He writes reports every Monday.’가 표시됐고 ‘복사’를 누른 뒤 클립보드 문자열이 일치했다. | 통과 |
-| 한→영 번역 | ‘목요일까지 초안을 보내 주세요.’로 요청했다. ‘영어로’ 팝업에 ‘Please send me the draft by Thursday.’가 표시됐다. | 통과 |
-| TextEdit 일반 텍스트 인라인 적용 | 권한 활성화 후 세 줄 문서의 둘째 줄에 커서를 놓고 ‘영어로’ → ‘적용’을 눌렀다. 첫 실행에서 다음 줄이 붙는 문제를 발견해 자동 문장 범위를 수정했다. 재빌드 후 둘째 줄만 ‘Please send the draft by Thursday.’로 바뀌고 양쪽 줄바꿈이 보존되며 ⌘Z 한 번으로 원문 세 줄이 복원됨을 확인했다. | 통과 |
-
-편집기 어댑터 분리 후 새 빌드에서도 TextEdit의 세 줄 문서로 위 인라인 적용 사례를 반복했다. 가운데 줄만 번역되고 ⌘Z 한 번으로 복원됨을 확인했다.
-
-### 0.0.1 로컬 DMG 설치 결과
-
-macOS 15.6.1 arm64에서 읽기 전용 DMG와 SHA-256을 검증했다. 이미지에서 /Applications로 앱을 복사하고 이미지를 추출한 뒤 설치본의 버전과 서명을 확인했다. 기존 손쉬운 사용 권한이 활성인 상태에서 세 줄 문서의 가운데 줄을 실제 AI로 번역해 적용하고 ⌘Z로 복원했다. 실호출 포함 자동 테스트 10개가 통과했다. p95 성능, 별도 Mac의 첫 설치 및 공증은 후속 검증 항목이다.
+For the 0.0.1 DMG, the image checksum and installed app signature were verified. The app launched after ejecting the volume, retained its existing AX permission, and passed the middle-line translation and undo journey. Ten automated tests including real calls passed. For ongoing editor work, see the [feasibility study](editor-e2e-feasibility.md) and [expansion plan](editor-expansion-plan.md).

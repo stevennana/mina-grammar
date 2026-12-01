@@ -8,7 +8,7 @@ import MacIntegration
 import AIIntegration
 
 @MainActor final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
-    let displayName = Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String ?? "Light Grammar"
+    let displayName = Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String ?? "Mina Grammar"
     let overlay = Overlay()
     let editor: any EditorAccess
 
@@ -55,12 +55,12 @@ import AIIntegration
         }
         status = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         status.button?.title = "Aa"
-        status.button?.toolTip = interrupted ? displayName + " · 이전 실행이 정상 종료되지 않았을 수 있습니다. 설정 → 진단에서 확인하세요." : displayName
-        status.button?.setAccessibilityLabel(displayName + " 글쓰기 메뉴")
+        status.button?.toolTip = interrupted ? displayName + " · The previous session may have ended unexpectedly. See Settings → Diagnostics." : displayName
+        status.button?.setAccessibilityLabel(displayName + " writing menu")
         let menu = NSMenu()
         for (title, action) in [
-            ("현재 문장 확인", #selector(current)), ("직접 입력…", #selector(manual)),
-            ("일시정지", #selector(pause(_:))), ("설정…", #selector(settings)), ("종료", #selector(quit))
+            ("Check current sentence", #selector(current)), ("Compose…", #selector(manual)),
+            ("Pause", #selector(pause(_:))), ("Settings…", #selector(settings)), ("Quit", #selector(quit))
         ] {
             if action == #selector(settings) { menu.addItem(.separator()) }
             let item = menu.addItem(withTitle: title, action: action, keyEquivalent: action == #selector(settings) ? "," : "")
@@ -284,7 +284,7 @@ import AIIntegration
             }
             let editorTabAvailable = apply.map { editorTab.arm(accept: $0) } ?? false
             overlay.card(source: source, mode: mode, styleName: style.name, at: lastRect ?? rect, output: output, failure: failure,
-                         incident: incident, export: exportDiagnostics, settingsHint: "설정의 AI 연결에서 인증 방식과 모델을 확인하세요.", configure: { [weak self] in
+                         incident: incident, export: exportDiagnostics, settingsHint: "Check your credentials and model under Settings → AI Connection.", configure: { [weak self] in
                              if valid() { self?.settings() }
                          }, copy: {
                 if let output, valid() {
@@ -339,8 +339,8 @@ import AIIntegration
         reset()
         modal = true
         let field = NSTextField(string: "")
-        field.placeholderString = "예제: She have sent the report."
-        let accepted = prompt("확인할 문장", fields: [field], button: "제안 보기")
+        field.placeholderString = "Example: She have sent the report."
+        let accepted = prompt("Text to check", fields: [field], button: "Get suggestion")
         modal = false
         let source = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
         if accepted && !source.isEmpty && !paused && suspended.isEmpty {
@@ -358,7 +358,7 @@ import AIIntegration
         for field in fields { field.widthAnchor.constraint(equalToConstant: 340).isActive = true }
         alert.accessoryView = stack
         alert.addButton(withTitle: button)
-        alert.addButton(withTitle: "취소")
+        alert.addButton(withTitle: "Cancel")
         NSApp.activate(ignoringOtherApps: true)
         alert.window.initialFirstResponder = fields.first
         return alert.runModal() == .alertFirstButtonReturn
@@ -380,7 +380,7 @@ import AIIntegration
         let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 568, height: 560),
                               styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
         window.delegate = self
-        window.title = displayName + " 설정"
+        window.title = displayName + " Settings"
         window.isReleasedWhenClosed = false
         window.contentView = NSHostingView(rootView: SettingsView(initial: initial, diagnostics: diagnostics, export: exportDiagnostics, chooseApp: AppSelection.choose, appName: AppSelection.name, permission: { request in
             request ? AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary) : AXIsProcessTrusted()
@@ -426,30 +426,30 @@ import AIIntegration
         if connectionChanged && (draft.mode == .openai || draft.mode == .keychain) {
             let openAI = draft.mode == .openai
             let model = (openAI ? draft.openAIModel : draft.claudeModel).trimmingCharacters(in: trim)
-            guard !model.isEmpty else { return "모델 ID를 입력하세요." }
+            guard !model.isEmpty else { return "Enter a model ID." }
             let service: String
             do { service = openAI ? try openAIService(url) : "LightGrammar.Claude" }
-            catch { return "HTTPS Base URL을 입력하세요. 로컬 서버는 HTTP도 사용할 수 있습니다." }
+            catch { return "Enter an HTTPS base URL. Loopback servers may use HTTP." }
             if key.isEmpty {
                 do {
                     guard try Secret.read(service: service) != nil || (openAI && OpenAICompatible.environmentKey(for: url) != nil) else {
-                        return "이 연결에 사용할 API 키를 입력하세요."
+                        return "Enter an API key for this connection."
                     }
                 } catch {
                     diagnostics.record(DiagnosticEvent(.settings, code: .keychain, osCode: ReportedFailure(error).osCode))
                     return SuggestionFailure.keychain.message
                 }
             } else {
-                guard key.rangeOfCharacter(from: .newlines) == nil else { return "키에 줄바꿈이 포함돼 있습니다." }
+                guard key.rangeOfCharacter(from: .newlines) == nil else { return "The key contains a line break." }
                 do { try Secret.save(key, service: service) } catch {
                     diagnostics.record(DiagnosticEvent(.settings, code: .keychain, osCode: ReportedFailure(error).osCode))
-                    return "키를 저장할 수 없습니다. 입력값과 키체인 접근을 확인하세요."
+                    return "Could not save the key. Check your entry and Keychain access."
                 }
             }
             defaults.set(model, forKey: openAI ? "openAIModel" : "model")
             if openAI { defaults.set(url, forKey: "openAIBaseURL") }
         }
-        do { try styles.save(draft.styles) } catch { diagnostics.record(DiagnosticEvent(.settings, code: .settings)); return "문체 설정을 저장할 수 없습니다." }
+        do { try styles.save(draft.styles) } catch { diagnostics.record(DiagnosticEvent(.settings, code: .settings)); return "Could not save style settings." }
         defaults.set(draft.mode.rawValue, forKey: "provider")
         defaults.set(draft.excluded.sorted(), forKey: "excluded")
         reset()
@@ -462,9 +462,9 @@ import AIIntegration
         let message: String
         switch result {
         case .success, .changed: return
-        case .permission: code = .permission; message = "손쉬운 사용 권한을 확인하세요."
-        case .writeFailed: code = .write; message = "편집기에 쓸 수 없습니다. 입력 필드를 확인하세요."
-        case .uncertain: code = .uncertain; message = "적용 여부를 확인할 수 없습니다. 편집기에서 문장을 확인하세요."
+        case .permission: code = .permission; message = "Check Accessibility permission in System Settings."
+        case .writeFailed: code = .write; message = "Could not write to the editor. Check the input field."
+        case .uncertain: code = .uncertain; message = "Could not confirm the change. Check the sentence in your editor."
         }
         let event = DiagnosticEvent(.apply, code: code, attempt: attempt, mode: mode, editor: editorCategory)
         diagnostics.record(event)
@@ -472,27 +472,27 @@ import AIIntegration
         let alert = NSAlert()
         alert.messageText = message
         alert.informativeText = event.summary
-        alert.addButton(withTitle: "닫기")
-        alert.addButton(withTitle: "이 오류 로그 저장…")
+        alert.addButton(withTitle: "Close")
+        alert.addButton(withTitle: "Export this incident…")
         if alert.runModal() == .alertSecondButtonReturn { exportDiagnostics(.operation(event.operationID)) }
     }
 
     private func exportDiagnostics(_ scope: DiagnosticScope) {
         let rows = diagnostics.snapshot(scope)
         let panel = NSSavePanel()
-        panel.nameFieldStringValue = "LightGrammar-diagnostics-" + Date().ISO8601Format().prefix(10) + ".jsonl"
+        panel.nameFieldStringValue = "MinaGrammar-diagnostics-" + Date().ISO8601Format().prefix(10) + ".jsonl"
         let range: String
         switch scope {
-        case .operation: range = "선택한 작업"
-        case .day: range = "최근 24시간"
-        case .all: range = "전체 보관 기간"
+        case .operation: range = "Selected operation"
+        case .day: range = "Last 24 hours"
+        case .all: range = "All retained events"
         }
-        panel.message = range + " · " + String(rows.count) + "건. 시각·버전·오류 코드·시도 정보를 저장합니다."
+        panel.message = range + " · " + String(rows.count) + " records. Includes timestamps, versions, error codes and attempts."
         guard panel.runModal() == .OK, let url = panel.url else { return }
         do { try DiagnosticExport.data(rows).write(to: url, options: .atomic) }
         catch {
             let alert = NSAlert()
-            alert.messageText = "선택한 위치에 파일을 저장할 수 없습니다. 다른 위치를 선택하세요."
+            alert.messageText = "Could not save the file. Choose another location."
             alert.runModal()
         }
     }
@@ -509,7 +509,7 @@ import AIIntegration
         timer?.invalidate()
         editor.stop()
         if !paused { schedule() }
-        item.title = paused ? "재개" : "일시정지"
+        item.title = paused ? "Resume" : "Pause"
     }
     @objc func quit() { NSApp.terminate(nil) }
 }

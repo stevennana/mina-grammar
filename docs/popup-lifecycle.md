@@ -1,91 +1,72 @@
-# 문장 버튼과 추천 팝업의 수명주기
+# Sentence badge and suggestion card lifecycle
 
-구현 기준 · 실제 UI 검증 범위는 7절 참조 · 적용 범위는 TextEdit 일반 텍스트와 직접 입력이다. 다른 앱으로 전환하는 검사는 팝업이 사라지는지 확인하는 용도다.
+Applies to inline sessions and Compose. Switching to another app tests dismissal even when that destination has no editor adapter.
 
-## 1. 팝업은 무엇에 속하는가
+## Session ownership
 
-인라인 추천 하나는 **열었을 때의 편집 세션 하나**에 속한다. 세션은 활성 앱 인스턴스, 창·문서, 편집 필드, 대상 문장 범위와 원문, 커서·선택 범위를 고정한다. 화면 좌표는 별도로 관리한다. 같은 문장이 두 줄에 반복되거나 문서 두 개의 내용이 같아도 세션이 다르면 제안을 공유하지 않는다.
+A card belongs to one editing session. Capture the app instance, window/document, field, sentence range and source, caret and selection. Track geometry independently. Duplicate sentences in different lines or documents have different owners.
 
-- **문장 버튼**은 편집 가능한 대상에서 입력·커서가 500ms 안정되고 로컬 후보가 있을 때 나타난다. 이때 AI 요청은 0건이다. 새 입력이나 대상 변경이 들어오면 기존 버튼부터 숨기고 대기 시간을 다시 센다.
-- **추천 팝업**은 버튼을 누르거나 ‘현재 문장 확인’을 명시적으로 실행할 때 열린다. 화면에는 한 세션의 팝업 하나만 표시한다. 사용자가 같은 문장을 읽는 동안에는 고정 시간으로 닫지 않는다.
-- **닫기 기준**은 사용자가 그 편집 위치를 떠났는지다. 같은 문장 안에서 한 글자만 커서를 옮겨도 기존 팝업을 닫는다. 따라서 줄바꿈으로 이어진 긴 문장 안에서 위·아래 줄로 이동하는 경우도 처리된다. 마우스를 단순히 버튼 밖으로 옮기는 것만으로는 닫지 않는다.
+Show a single badge after 500 ms of stability and local candidate detection. A badge alone makes zero AI requests. Clicking it or explicitly invoking Check current sentence opens one card. Keep it open while the user reads. Moving the caret by one character, even to a different visual line in the same sentence, invalidates the old target. Moving the pointer away from a button alone does not.
 
-## 2. 상태와 전이
+## States and transitions
 
-| 상태 | 진입 조건과 화면 | 다음 사건과 동작 |
-|---|---|---|
-| 대기 | 화면에 버튼·팝업 없음 | 유효한 편집 대상을 받으면 안정화 대기 시작 |
-| 안정화 대기 | 타이머만 유지 | 변경 시 타이머 재시작. 500ms 후 같은 대상에 후보가 있으면 버튼 표시 |
-| 버튼 표시 | 현재 대상 옆에 버튼 하나 | 클릭 시 대상을 새로 조회한다. 일치하면 버튼을 로딩 팝업으로 바꾸고 요청 시작 |
-| 요청 중 | 로딩, 모드 선택, 닫기 | 유효한 응답만 결과로 전환. 오류는 같은 팝업에 표시. 모드 변경은 이전 요청을 취소하고 새 요청 시작 |
-| 결과 또는 오류 | 제안·변경 없음·오류 중 하나 | 적용은 편집 가능할 때만, 복사는 결과가 있을 때만 제공한다. 재시도는 대상 재검증 후 새 요청으로 처리 |
-| 적용 중 | 적용 동작 한 번만 허용 | 원본 필드·범위·내용 재검증 후 부분 교체. 성공하면 종료. 불일치는 쓰기 없이 종료. 쓰기 결과가 불확실하면 자동 재시도 금지 |
-| 닫힘 | 요청·패널·이전 액션 해제 | 명시적으로 닫거나 복사·적용한 직후에는 같은 위치에서 버튼이 바로 되살아나지 않게 한다. 다음 실제 편집·커서 이동 또는 명시적 호출에서 다시 시작 |
-
-적용이 만든 선택 변경 알림은 해당 쓰기가 끝난 뒤 최종 스냅샷으로 한 번 평가한다. 성공 후 재표시 억제는 **교체 후 위치**를 기준으로 한다. 반환된 과거 선택이나 쓰기 도중의 알림이 다음 세션을 열 수 없게 한다.
-
-## 3. 화면을 유지하거나 없애는 사건
-
-| 사건 | 버튼·팝업 동작 | 다시 돌아왔을 때 |
-|---|---|---|
-| 앱 A → 앱 B, 같은 앱의 다른 창·문서·필드로 전환 | 로딩·결과·오류 모두 숨기고 세션 종료. B에 A의 팝업을 재배치하지 않는다. | A → B → A가 빠르게 일어나도 새 세션으로 시작한다. |
-| 다른 줄로 커서 이동, 선택 확장·축소, 입력·붙여넣기·Undo | 기존 요청 무효화와 화면 닫기를 먼저 수행한다. 첫 버전은 같은 필드의 다른 줄이 수정돼도 기존 제안을 폐기한다. | 새 위치가 안정되면 버튼만 표시한다. |
-| 스크롤·창 이동·화면 크기 변경 | 대상과 커서가 같고 문장이 보이면 버튼 또는 **열린 카드 그대로** 위치만 옮긴다. 재요청은 0건이다. 대상이 가려지거나 가시 여부를 확인할 수 없으면 인라인 세션을 종료한다. | 다시 보이면 버튼부터 시작한다. |
-| 버튼 클릭, 팝업 안의 모드 선택 | 자기 패널 안에서 일어난 상호작용은 같은 세션으로 유지한다. 모드 변경 시 요청만 교체한다. | 편집 필드 포커스가 실제로 바뀌면 종료한다. |
-| 팝업 외부 클릭, Esc, 닫기 | 외부 클릭은 원래 대상에 전달하고 팝업은 닫는다. Esc는 열린 팝업 한 개에만 적용한다. | 명시적 재호출 허용 |
-| 창 최소화·닫기, Space 전환, 화면 잠금·잠자기, 앱 종료, 일시정지, 대상 앱 제외, 접근 권한 상실 | 패널을 숨기고 요청·타이머를 무효화한다. 관찰이 필요 없는 동안에는 관찰자도 해제한다. | 복귀 후 현재 상태를 다시 조회한다. 과거 결과는 복원하지 않는다. |
-
-‘현재 문장 확인’은 메뉴로 시작해도 인라인 세션이다. 좌표가 없어 임시 위치에 카드를 띄운 경우에도 앱·문서·커서 변경 감지는 계속한다. **직접 입력**은 별도 세션이다. 입력을 확정하면 작성한 문자열에만 추천을 연결하고 결과 복사를 제공한다. 입력 취소, 결과 닫기·복사, 다른 앱에서 작업 재개, 새 직접 입력 시작 시 세션을 끝낸다. 직접 입력 결과가 나중에 포커스된 편집기의 적용 대상으로 바뀌는 경로는 없다.
-
-## 4. 레이어 경계와 경쟁 상태
-
-- **MacIntegration**은 OS 알림과 편집기별 포커스 특성을 해석해 대상 변경, 내용·선택 변경, 위치 변경, 대상 소실을 전달한다. 창·문서 식별과 가시성 판정은 어댑터 책임이다. A → B → A처럼 중간 상태가 짧아도 관찰한 이탈 사건은 보존한다. 폴링은 알림 누락을 보완한다.
-- **Application**은 단일 상태 전이의 소유자다. 세션 세대와 요청 세대를 별도로 둔다. 이탈 시 세션을 먼저 무효화하고 패널 숨김·요청 취소를 지시한다. 네트워크 취소 성공 여부에 의존하지 않는다. 응답, 재시도, 복사, 적용에는 세션 식별자를 붙인다. 모드 변경 전의 결과·버튼 액션은 요청 세대까지 대조해 버린다. 적용 직전에는 캐시 대신 현재 대상을 재조회하고 어댑터의 쓰기 직전 재검증도 수행한다.
-- **Presentation**은 상태에 따라 하나의 패널을 표시·이동·숨기고, 내부 클릭과 닫기 의도를 전달한다. 편집기 종류나 요청의 유효성을 판단하지 않는다. **AIIntegration**은 요청 취소를 전달받으며 창·커서 상태를 알 필요가 없다.
-
-**시간 기준 제안.** 종료에는 500ms 안정화 대기를 적용하지 않는다. 앱·포커스·선택 변경 알림을 수신하면 다음 메인 루프 처리에서 무효화한다. 실제 사용자 동작부터 패널 숨김까지 p95 100ms를 초기 측정 목표로 두고, 알림 없이 폴링으로 감지한 경우는 지연을 따로 기록한다.
-
-## 5. 변경 전 구현 검토
-
-| 현재 코드에서 확인한 동작 | 설계 반영 시 변경점 |
+| State | Event and result |
 |---|---|
-| App.tick()이 250ms 간격으로 확인한다. EditorMonitor는 AX 알림을 dirty 플래그로 합치고 캐시를 갱신한다. AXTarget.matches는 필드·문서 본문·범위·선택을 비교한다. | 이탈 사건을 즉시 Application으로 전달하고, 창·문서 정체성과 커서 이동 이력을 최종 스냅샷 비교와 함께 사용한다. |
-| SuggestionSession은 요청 세대로 늦은 응답을 거르고 화면 표시 전·적용 전에 대상을 재확인한다. | 이 보호를 유지하고 닫힌 팝업의 복사·재시도 등 UI 액션에도 동일한 세션 검사를 적용한다. |
-| 위치만 달라져도 열린 카드를 취소하고 버튼으로 되돌린다. 메뉴 호출의 임시 위치와 직접 입력 카드는 일부 추적을 건너뛴다. | 위치 갱신과 대상 교체를 분리하고 직접 입력에도 종료 사건을 연결한다. |
-| 닫힘 상태가 여러 플래그에 나뉘어 있고, Esc는 비활성 패널의 키보드 단축키로 선언돼 있다. | 전이와 재표시 억제를 Application에 모으고, 편집기에 키보드 포커스가 남아 있는 상태에서 Esc 전달을 UI로 검증한다. |
+| Idle | A valid target starts the stability interval. |
+| Settling | A change restarts the interval. A stable candidate shows the badge. |
+| Badge | Recheck the target on click. If valid, bind a request ID and show loading. |
+| Loading | Only a matching response may produce a result or an error. Changing mode replaces the request on the same card. |
+| Result or error | Offer Apply for a writable changed result, Copy for a usable result, or recovery appropriate to the error. Revalidate before retry. |
+| Applying | Allow one action, recheck the document, range, and source, and replace only that range. A changed target yields zero writes. Avoid automatic resubmission of uncertain writes. |
+| Dismissed | Invalidate requests and release actions and panel content. After close, copy, or apply, suppress automatic reopening at the same location. A new edit, selection, or explicit invocation can start another session. |
 
-## 6. 단계 통과를 위한 UI E2E
+Reevaluate notifications generated by a successful write after it completes. Suppress immediate reopening against the post-edit location. An intermediate selection from the write cannot own the next request.
 
-TextEdit 일반 텍스트에서 수행한다. 로딩 경쟁은 제어 가능한 지연 공급자로 재현하고, 실제 공급자에서도 기본 열기·적용·닫기를 확인한다. 다음은 **검증 계획**이다.
+## Keep, move, or dismiss
 
-| 시험 | 조작 | 통과 조건 |
-|---|---|---|
-| 편집기 이탈 | 로딩 중 TextEdit → Finder → TextEdit. 이전 요청을 마지막에 완료 | Finder에 패널 0개. 복귀 후 과거 카드 0개. 새 클릭 전 추가 요청 0건 |
-| 다른 줄·문서 | 같은 문구를 두 줄과 두 문서에 넣고 결과 표시 후 다른 위치로 이동 | 이전 카드가 사라지고 새 위치에 자동 적용·자동 요청이 없다. |
-| 스크롤 | 결과가 보이는 범위에서 스크롤한 뒤 대상 줄을 화면 밖으로 보낸다. | 첫 이동은 같은 결과를 재배치하고, 화면 밖에서는 닫힌다. |
-| 경합 | 재시도·모드 변경 후 이전 응답을 뒤늦게 전달한다. 닫기 직후에도 응답을 전달한다. | 최신 결과만 보이며 닫은 화면이 재개되지 않는다. |
-| 닫기와 재표시 | Esc, 외부 클릭, 닫기, 복사, 적용을 각각 시험하고 같은 위치에서 기다린다. | 종료 후 버튼 깜빡임이 없고, 다음 명시적 호출은 정상 동작한다. 적용은 한 번만 발생한다. |
-| 직접 입력과 중단 | 직접 입력 요청 중 다른 앱으로 이동한다. 인라인 결과를 띄운 채 최소화·일시정지도 각각 시험한다. | 종료 조건마다 패널이 사라지고 이전 요청이 외부 편집기에 영향을 주지 않는다. |
-
-## 7. 2026-12-01 구현 및 시험 기록
-
-Application의 PopupSession이 위치·요청 세대와 열림·종료·적용 상태를 관리한다. MacIntegration은 AX 및 편집기 대상 입력을 관찰한다. Esc와 외부 클릭 검사는 카드가 열린 동안에만 설치하고 종료 시 해제한다. Presentation은 스크롤 때 기존 패널의 위치를 옮기며, 모드 선택은 카드 내부에서 처리한다.
-
-macOS 15.6.1 arm64에서 개발 번들을 빌드해 TextEdit 일반 텍스트로 검증했다. 지연 시험을 반복하려면 실행 파일에 `-provider examples -exampleDelayMS 6500`을 전달하고 ‘금요일까지 초안 공유해 주실 수 있을까요?’를 사용한다. 이 예제 공급자는 취소 후에도 원래 지연 시간이 지나면 결과를 반환한다.
-
-| 검사 | 관찰 결과 |
+| Event | Action |
 |---|---|
-| 로딩 중 이탈 | 다른 줄·문서로 이동한 뒤 다시 접근했을 때 새 버튼이 표시됐다. 편집기를 숨겨 다른 앱이 활성화된 뒤 늦은 응답이 도착해도 표시된 패널은 0개였다. |
-| 스크롤 | 작은 스크롤 후 결과 카드가 유지됐다. 대상이 화면 밖으로 나갔다 돌아오면 결과 대신 버튼이 표시됐다. |
-| 모드 변경 | 지연 예제에서 교정 요청 직후 영어로 다시 전환했을 때 마지막 모드의 번역 결과가 표시됐다. |
-| 닫기·Esc·외부 클릭·복사 | 닫기와 복사 후 같은 위치에 남은 패널은 0개였다. TextEdit에 직접 보낸 Esc와 문서 창 바깥쪽 영역 클릭도 카드 종료를 확인했다. 복사 결과는 클립보드 값과 대조했다. |
-| 실제 AI 적용 | 최종 개발 빌드에서 해당 줄만 번역됐고, 다음 줄이 보존됐다. TextEdit에서 ⌘Z 한 번으로 한국어 문장을 복원했다. |
-| 직접 입력 | 직접 입력 결과가 열린 후 다른 TextEdit 문서로 전환했을 때 패널은 0개였다. |
+| Switch apps, windows, documents, or fields | Hide all loading, result, and error cards. A quick A → B → A creates a new session. Never transfer A's recommendation to B. |
+| Move the caret, extend selection, type, paste, or undo | Invalidate the request immediately and remove the previous UI. In the initial implementation, editing elsewhere in the same field also invalidates the snapshot. After settling, show only a new badge. |
+| Scroll, move a window, or resize a screen | If the same target remains visible, reposition the existing badge or result without another request. Close when visibility is lost or cannot be established. Return with a badge. |
+| Interact inside the card | Preserve the session for buttons and the mode selector. Only mode changes create a new request. Actual editor focus changes terminate it. |
+| Outside click, Esc, or Close | Dismiss one card. Let the outside click reach its original destination and permit explicit reopening. |
+| Minimize or close a window, switch Spaces, lock, sleep, quit, pause, exclude the app, or lose permission | Invalidate pending work, release unneeded observers, and hide the panel. On return, inspect the current target afresh. |
 
-실제 공급자 호출을 포함한 자동 테스트 7개가 통과했다. 화면 잠금·절전·권한 철회 및 종료 지연 p95 실측은 이 기록에 포함하지 않는다.
+A menu-initiated current-sentence request still belongs to the editor even when its position is a fallback. Compose captures the submitted string independently and offers copy. Cancel, copy, dismissal, another compose invocation, or work in another app ends it. It must never acquire a write target merely because another editor gained focus later.
 
-### 0.0.5 · Tab으로 적용
+## Layer boundaries and races
 
-쓰기 가능한 인라인 대상과 원문과 다른 결과가 준비되면 해당 편집기에서 보조 키 없는 Tab을 적용 단축키로 사용한다. 클릭과 동일하게 세션·요청·현재 편집 대상을 재확인한 뒤 한 번만 교체한다. 로딩, 오류, 변경 없음, 직접 입력의 복사 전용 카드에서는 활성화하지 않는다.
+MacIntegration turns OS observations into target, selection/content, geometry, and disappearance events. Adapters decide identity and visibility. Retain observed departures in quick round trips. Poll when notifications are missing. Application owns the location generation and a separate request generation. Invalidate before hiding/cancelling. Check both generations for results and stale actions, and fetch the target again immediately before a write. Presentation renders one card and forwards user intent. AIIntegration responds to cancellation without knowledge of the cursor or window.
 
-설치한 로컬 DMG에서 TextEdit에 실제 교정 제안을 띄운 뒤 편집기로 Tab을 보내 가운데 문장만 교체됨을 확인했다. ⌘Z 한 번으로 복원됐다. 결과가 닫힌 경우와 결과를 연 뒤 다른 줄로 이동한 경우 모두 해당 위치에 일반 탭 문자가 입력됐으며 이전 문장은 그대로였다.
+Target p95 for user departure to hide is 100 ms. Do not use the input debounce for dismissal. Record callback-to-hide separately when the original user event time is unavailable. Report polling separately.
+
+## Why the original implementation changed
+
+The earlier 250 ms tick combined AX notifications into a dirty flag and matched a cached field, document, range, and selection. A request generation rejected old results, but separate UI flags left gaps for copy and retry. Movement could replace the result with a badge. Explicit and manual cards skipped some tracking. Esc was declared as a panel shortcut while the editor retained focus. The state owner, location updates, scoped editor events, and installed tests address these cases.
+
+## Acceptance tests
+
+- During a delayed request, switch apps and return. Expect no old card or write and no extra request before a new invocation.
+- Repeat the same text in two lines and two documents. Move between them after a result. Verify dismissal and zero automatic application.
+- Scroll a visible sentence a short distance, then out of view. Verify repositioning with no new request, followed by closure.
+- Retry or change mode, deliver the old response last, and deliver another response after Close. Only the current result may appear.
+- Test Esc, outside click, Close, Copy, and Apply separately. Wait at the same location and check suppression. Reopen explicitly. Apply once.
+- Leave a manual request, minimize an inline target, and pause. Check pending callbacks and the original document.
+
+## Implementation record
+
+The 2026-12-01 installed tests used macOS 15.6.1 arm64. A delayed example provider can be run with `-provider examples -exampleDelayMS 6500`. Use the built-in Korean Friday-draft fixture. It still delivers the delayed result after local cancellation, exercising generation checks.
+
+PopupSession owns location and request generations and visible/applying states. MacIntegration observes AX and scoped editor input. Dismissal handlers are released at closure. Presentation moves an existing panel on scroll and switches modes inside the card. Observed outcomes included:
+
+- Moving to another line/document during loading returned to a new badge. Hiding the editor and activating another app left zero panels after the late result.
+- Small scrolls retained the result, and returning to a previously offscreen line showed a badge.
+- Switching from correction back to translation during the artificial delay showed only the final translation.
+- Close, Copy, editor-targeted Esc, and outside clicks left zero persistent panels. The copied text matched the card.
+- In the final live build, only the target line changed and one undo restored it. Moving from a manual result to a TextEdit document left zero panels.
+- Seven automated tests including live calls passed at that milestone. Later timing and simulated interruption results are in the [0.0.7 report](popup-performance-0.0.7.md).
+
+### Tab acceptance in 0.0.5
+
+A writable inline owner and a changed, ready result enable unmodified Tab in the owning editor. Use the same session, request, and target checks as Apply. Loading, failure, unchanged results, and copy-only cards do not arm acceptance. In the installed build, Tab replaced the middle sentence while preserving adjacent lines. One undo restored it. After closing the card or moving to another line, Tab inserted a native tab and the old sentence stayed intact.

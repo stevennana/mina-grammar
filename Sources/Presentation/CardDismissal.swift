@@ -19,11 +19,11 @@ import Carbon
             var id = EventHotKeyID()
             let status = GetEventParameter(event, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID),
                                            nil, MemoryLayout.size(ofValue: id), nil, &id)
-            guard status == noErr, id.signature == 0x4C474553, id.id == 1 else { return OSStatus(eventNotHandledErr) }
+            guard status == noErr, id.signature == 0x4D474553, id.id == 1 else { return OSStatus(eventNotHandledErr) }
             MainActor.assumeIsolated { Unmanaged<CardDismissal>.fromOpaque(pointer).takeUnretainedValue().dismiss?() }
             return noErr
         }, 1, &type, Unmanaged.passUnretained(self).toOpaque(), &handler)
-        RegisterEventHotKey(UInt32(kVK_Escape), 0, EventHotKeyID(signature: 0x4C474553, id: 1),
+        RegisterEventHotKey(UInt32(kVK_Escape), 0, EventHotKeyID(signature: 0x4D474553, id: 1),
                             GetApplicationEventTarget(), 0, &hotKey)
         localEscape = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
             if event.keyCode == UInt16(kVK_Escape) { dismiss(); return nil }

@@ -1,36 +1,36 @@
-# Light Grammar 사용자 가이드
+# Mina Grammar user guide
 
-## 설치하고 첫 제안 확인하기
+## Install and try your first suggestion
 
-1. 로컬 테스트용 DMG를 열고 앱을 **Applications(응용 프로그램)** 바로가기로 드래그합니다. DMG를 추출한 뒤 응용 프로그램 폴더의 앱을 엽니다. 직접 DMG를 만들려면 [개발자 가이드](developer-guide.md)를 따르세요.
-2. 메뉴 막대에 **Aa**가 나타납니다. 키 없이 시험하려면 **설정 → AI 연결 → 로컬 예제**를 선택하고 저장합니다.
-3. **Aa → 직접 입력…**에서 `She have sent the report.`를 요청합니다. 예제 제안 `She has sent the report.`를 복사할 수 있습니다. 직접 입력은 손쉬운 사용 권한 없이도 쓸 수 있습니다.
-4. TextEdit에서 사용하려면 **Aa → 설정 → 편집기 → 권한 요청**을 누른 뒤 macOS 손쉬운 사용 목록에서 설치한 앱을 허용합니다. 이 탭에서 자동 감지를 제외할 앱도 관리합니다.
+1. Open the local-test DMG and drag the app to the **Applications** shortcut. Eject the image and launch the copy in Applications. To build the image yourself, follow the [developer guide](developer-guide.md).
+2. Click **Aa** in the menu bar. To try the app without a key, open **Settings → AI Connection**, choose **Local examples**, and save.
+3. Choose **Compose…**, enter `She have sent the report.`, and request a suggestion. Copy the example correction, `She has sent the report.` Compose works without Accessibility permission.
+4. For inline suggestions, go to **Settings → Editor → Request permission** and enable the installed app in the macOS Accessibility list. You can also exclude apps from automatic detection in this tab.
 
-직접 만든 앱에는 빌드할 때 선택한 이름이 표시됩니다. 현재 DMG는 개발용 로컬 서명 빌드이며 인터넷에서 받아 실행하면 Gatekeeper가 실행을 제한할 수 있습니다.
+Custom builds use the name chosen at build time. The current local DMG uses ad hoc signing. Gatekeeper may restrict a copy downloaded from the internet.
 
-## AI 연결
+## Connect an AI provider
 
-| 연결 방식 | 설정 방법 |
+| Connection | Configuration |
 |---|---|
-| Claude API | 모델 ID와 API 키 입력 후 저장 |
-| OpenAI 호환 API | Chat Completions를 지원하는 서버의 Base URL, 모델 ID, API 키 입력. **모델 목록…**으로 검색하거나 모델 ID 직접 입력 |
-| Claude 환경 변수 | 환경 변수를 내보낸 터미널에서 앱 실행 파일 시작 |
-| 자동 / 로컬 예제 | 자동은 Claude 환경 변수가 있으면 이를 사용합니다. 키 없이 고정 예제를 시험할 때는 로컬 예제를 선택합니다. |
+| Claude API | Enter the Anthropic model ID and API key, then save. |
+| OpenAI-compatible API | Enter the Chat Completions base URL, model ID, and key. Use **Models…** to search a supported server catalog or type the ID yourself. |
+| Claude environment variables | Launch the executable from the terminal that exports the variables. |
+| Automatic or local examples | Automatic uses Claude environment credentials when available. Choose Local examples to test fixed responses. |
 
-OpenRouter의 Base URL 예시는 `https://openrouter.ai/api/v1`입니다. 설정에서 저장하는 키는 macOS 키체인에 보관합니다. 같은 연결에서 키 입력란을 비워 두면 저장된 키를 유지합니다. OpenAI 호환 키는 서버 엔드포인트별로 구분됩니다. Finder에서 실행할 때는 설정에 키를 저장하는 방식이 편리합니다.
+For OpenRouter, use `https://openrouter.ai/api/v1`. Keys entered in Settings are stored in macOS Keychain. Leave the key field blank to retain an existing key for that connection. Compatible-server keys are scoped to the endpoint. Save the key in Settings for Finder launches, which may not inherit shell variables.
 
-## 쓰기·복사·적용
+## Write, copy, and apply
 
-- 한국어 문장을 입력하고 잠시 멈추면 **영어로** 버튼이 나타납니다. 영어 오류 후보에는 **교정**, 자연스러운 영어를 선택하면 **다듬기**를 사용할 수 있습니다. 자동 후보가 없으면 **Aa → 현재 문장 확인**을 선택하세요.
-- 버튼을 누른 뒤 팝업 안에서 모드를 바꿀 수 있습니다. 다듬기는 원문과 제안을 함께 표시합니다.
-- TextEdit 일반 텍스트에서는 **적용**을 클릭하거나 **Tab**을 눌러 현재 문장 또는 선택 범위만 교체합니다. **⌘Z**로 되돌립니다. Safari의 일반·기본 서식 입력란에서는 **복사**를 눌러 직접 붙여넣습니다.
-- 팝업 우상단 **C**는 복사 전용입니다. 복사와 직접 적용이 모두 가능하면 약어를 생략합니다. **Esc**로 닫거나 다른 줄·앱으로 이동하면 이전 제안이 종료됩니다. 잠시 사용을 멈추려면 **Aa → 일시정지**를 선택하세요.
+- Pause after typing Korean to see **Translate**. An English error candidate offers **Correct**. Select grammatical English to **Refine** it. If no button appears, choose **Aa → Check current sentence**.
+- Switch modes in the open card. Refine shows the source and proposal, with removed and added words marked. **No changes needed.** means that the provider returned the source unchanged.
+- In plain-text TextEdit documents, click **Apply** or press **Tab** to replace only the target sentence or selection. **⌘Z** undoes that edit. In verified Safari fields, click **Copy** and paste the result yourself.
+- **C** means copy only. A card with both Copy and Apply has no capability marker. Press **Esc** to dismiss it. Moving the caret or switching apps ends the previous session. Use **Aa → Pause** to suspend observation.
 
-## 문체와 진단
+## Writing styles and diagnostics
 
-**설정 → 문체**에서 이름과 지시문을 작성하고 전체 기본값을 선택합니다. 예를 들어 전체 기본을 ‘고객 지원’, 특정 앱을 ‘업무 메일’로 지정하면 그 앱에서 시작한 요청에만 업무 메일 문체가 적용됩니다. 직접 입력은 전체 기본을 사용합니다. **저장** 후 다음 제안 카드의 문체 이름으로 확인하세요.
+In **Settings → Style**, edit a profile's name and instruction and select the overall default. For example, use Customer support as the default and Business email for one app. Compose uses the overall default. Save your changes and check the style name on the next card.
 
-오류가 나면 카드에서 안내하는 **연결 설정** 또는 **다시 시도**를 사용하세요. 지원을 요청할 때는 **상세 정보… → 이 오류 로그 저장…**으로 JSONL 파일을 저장합니다. 카드를 닫은 뒤에도 **설정 → 진단**에서 한 사건·최근 24시간·전체 기록을 선택할 수 있습니다. 파일에는 오류 코드, 시각, 버전, 시도·복구 정보가 들어갑니다. 원문·제안·문체 지시문·API 키·서버 주소는 기록 대상에서 제외합니다. 로컬 보관 한도는 7일·3 MiB이며 외부 전달은 사용자가 저장한 파일로 진행합니다.
+For an error, follow **Connection settings** or **Retry** in the card. To share diagnostic details, choose **Details… → Export this incident…**. After closing the card you can still use **Settings → Diagnostics** to export a single operation, the last 24 hours, or all retained events. The local limit is seven days and 3 MiB. Exports contain versions, times, error codes, and attempt/recovery information. Source text, suggestions, instructions, keys, server addresses, and document paths are excluded. Choose whether and where to share the saved file.
 
-[지원하는 입력 형식과 한계](editor-support-register.md) · [프로젝트로 돌아가기](../README.md)
+[Supported inputs and known limits](editor-support-register.md) · [Project home](../README.md)

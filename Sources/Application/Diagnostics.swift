@@ -84,7 +84,7 @@ public struct DiagnosticEvent: Identifiable, Codable, Equatable {
         appVersion = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "development"
         build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "development"
     }
-    public var summary: String { "\(code.rawValue) · \(at.formatted())\n사건 ID  \(id.uuidString)" }
+    public var summary: String { "\(code.rawValue) · \(at.formatted())\nIncident ID  \(id.uuidString)" }
 }
 
 public protocol DiagnosticJournal: AnyObject {

@@ -1,12 +1,28 @@
 import Foundation
 
 public enum WritingMode: String, CaseIterable, Codable {
-    case translate = "영어로"
-    case correct = "교정"
-    case refine = "다듬기"
+    case translate = "Translate"
+    case correct = "Correct"
+    case refine = "Refine"
+
+    // Read incident records written before the English UI was introduced.
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.singleValueContainer()
+        let value = try container.decode(String.self)
+        switch value {
+        case "\u{C601}\u{C5B4}\u{B85C}": self = .translate
+        case "\u{AD50}\u{C815}": self = .correct
+        case "\u{B2E4}\u{B4EC}\u{AE30}": self = .refine
+        default:
+            guard let mode = Self(rawValue: value) else {
+                throw DecodingError.dataCorruptedError(in: container, debugDescription: "Unknown writing mode")
+            }
+            self = mode
+        }
+    }
 
     public static func automatic(_ text: String) -> Self {
-        text.range(of: "[가-힣ㄱ-ㅎㅏ-ㅣᄀ-ᇿ]", options: .regularExpression) == nil ? .correct : .translate
+        text.range(of: "[\u{AC00}-\u{D7A3}\u{3131}-\u{314E}\u{314F}-\u{3163}\u{1100}-\u{11FF}]", options: .regularExpression) == nil ? .correct : .translate
     }
 }
 

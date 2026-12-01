@@ -1,27 +1,27 @@
-# 0.0.8 · Safari 설치본 회귀
+# Safari installed-app regression for 0.0.8
 
-검증 환경은 macOS 15.6.1 arm64, Safari 18.6, TextEdit 1.20이다. 로컬 서명 DMG에서 설치한 앱을 실행했다. Safari 정규 회귀 범위는 로컬 HTML textarea 및 기본 contenteditable의 문장 감지·추천·복사다. 웹메일·문서 서비스별 서식 편집이나 직접 적용은 포함하지 않는다.
+The installed local DMG ran on macOS 15.6.1 arm64 with Safari 18.6 and TextEdit 1.20. The Safari claim is suggestions and copy in standard HTML textareas and basic contenteditable fields. Complex webmail/document editors and direct Safari replacement remain separate work.
 
-## 실행 결과
+## Results
 
-| 사례 | 실제 관찰 |
+| Case | Observed result |
 |---|---|
-| 일반 입력란 | 이모지가 있는 문서에서 두 번째 동일 문장에 커서만 두고 문장 끝 글자 좌표와 실제 버튼 위치를 비교했다. 오류 → 재시도 한 번 → 복사에서 요청 수, 복사 값, 원문 보존을 대조했다. |
-| 서식 입력란 | 굵게 표시한 두 번째 동일 문장을 선택했다. UTF-16 선택 범위, 글자 좌표, 추천문과 클립보드 값 일치, 원문 유지를 확인했다. 적용 버튼이 없고 Tab이 다른 입력란으로 포커스를 이동했다. |
-| 스크롤·포커스 | 작은 스크롤은 열린 결과의 위치만 이동시켰고 화면 밖으로 나가면 닫혔다. 요청 수 증가가 없었다. 지연 응답 대기 중 다른 필드 및 같은 내용의 새 페이지로 전환해 이전 카드가 살아나지 않는지 확인했다. 주소 막대로 이동한 뒤 웹 문서 추천이 닫히고 본문 읽기·요청이 늘지 않았다. |
-| 비밀번호·제외 앱 | 필드에 포커스를 둔 다음 별도의 시험 앱 프로세스를 시작했다. 각각 보호 분기 진입을 확인하고 본문 읽기 0회, 요청 0회, 표시 패널 0개를 확인했다. |
-| TextEdit | 동일 문장 두 개 중 두 번째만 Tab으로 교체됐다. 어댑터 쓰기 호출은 1회였고 ⌘Z 한 번으로 앞뒤 줄을 포함한 전체 원문이 복원됐다. |
-| 실공급자 | 설정된 OpenRouter 연결로 합성 문장 한 건을 전송했다. 영어 응답의 초안·금요일 의미와 복사 결과를 대조했다. |
+| Plain input | With emoji and two matching sentences, the caret in the second occurrence produced a badge at the expected final character. One failed request, one retry, and copy yielded the expected counts and clipboard value, preserving the source. |
+| Styled input | Selected the second occurrence in bold. Verified the UTF-16 selection, character bounds, clipboard match, unchanged body, absence of Apply, and native Tab focus movement. |
+| Scroll and focus | A small scroll repositioned the existing result without a new request. An offscreen target closed the card. Changing fields or opening a different page with the same text discarded late responses. Focusing the address bar ended the session without further body reads or requests. |
+| Password and excluded app | Started a separate test process with the target already focused. Confirmed that the protection branch ran, followed by zero body reads, requests, and visible panels. |
+| TextEdit | Tab changed only the second occurrence. The editor received one replacement call, and one undo restored all lines. |
+| Live provider | Sent one synthetic Korean request to the configured OpenRouter endpoint. Verified the English result preserved “draft” and “Friday” and that Copy matched it. |
 
-로컬 예제 모드 15개 사례와 실공급자 모드 1개 사례가 통과했다. 시험 카운터는 전용 실행 인자를 준 프로세스의 표준 오류 스트림으로 고정된 이벤트 종류만 출력한다. 제품 진단 파일과 분리된다.
+The local fixture suite passed 15 cases and the live suite passed one. Test counters are opt-in and write only fixed event names to the test process's stderr, separate from the product journal.
 
-## 성능 회귀
+## Performance regression
 
-0.0.7과 동일한 TextEdit 문서·설치본 측정 도구를 사용했다. 아래는 각 100회 표본의 p95이며 네트워크 응답 대기와 입력 안정화 대기를 제외한다. Safari의 지연 분포는 이 표의 측정 대상이 아니다.
+The same TextEdit fixture and driver as in 0.0.7 ran 100 samples per path. Each value is p95 excluding input stabilization and provider response time. This table measures TextEdit, not Safari.
 
-| 경로 | 분석→버튼 (목표 150ms) | 클릭→로딩 (목표 100ms) | 이탈→숨김 (목표 100ms) |
+| Path | Analysis to badge (150 ms target) | Press to loading (100 ms target) | Departure to hidden (100 ms target) |
 |---|---:|---:|---:|
-| AX 알림 | 50.2ms | 65.5ms | 45.6ms |
-| 폴링 | 50.7ms | 65.9ms | 69.4ms |
+| AX notification | 50.2 ms | 65.5 ms | 45.6 ms |
+| Polling | 50.7 ms | 65.9 ms | 69.4 ms |
 
-Chrome 일반/격리 프로필의 조건별 회귀는 다음 구현 단위다. VS Code는 그 다음으로 추적한다.
+The next editor investigation is conditional Chrome capture in normal and isolated profiles. VS Code follows as a separate surface.

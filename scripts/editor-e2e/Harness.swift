@@ -90,7 +90,7 @@ final class InstalledApp {
         trace = directory.appendingPathComponent(UUID().uuidString + ".trace")
         FileManager.default.createFile(atPath: trace.path, contents: nil)
         file = try FileHandle(forWritingTo: trace)
-        process.executableURL = bundle.appendingPathComponent("Contents/MacOS/LightGrammar")
+        process.executableURL = bundle.appendingPathComponent("Contents/MacOS/MinaGrammar")
         process.arguments = ["--editor-e2e", "-diagnosticFiles", "NO"] + (examples ? ["-provider", "examples"] : []) + arguments
         process.standardError = file
         try process.run()
@@ -103,7 +103,7 @@ final class InstalledApp {
         try? file.close()
     }
     func count(_ name: String) throws -> Int {
-        try String(contentsOf: trace, encoding: .utf8).split(separator: "\n").filter { $0 == "LG_EDITOR " + name }.count
+        try String(contentsOf: trace, encoding: .utf8).split(separator: "\n").filter { $0 == "MG_EDITOR " + name }.count
     }
     var hasAvailableActionsMarker: Bool {
         let app = AXUIElementCreateApplication(process.processIdentifier)
@@ -148,7 +148,7 @@ final class InstalledApp {
             return snapshot
         }
         try expect(board.changeCount == generation, "Clipboard changed before copy test")
-        try press("복사", from: window)
+        try press("Copy", from: window)
         _ = try until("Copy did not update clipboard") { board.changeCount != generation ? true : nil }
         let testGeneration = board.changeCount
         try expect(board.string(forType: .string) == expected, "Copied suggestion mismatch")

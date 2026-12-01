@@ -1,113 +1,72 @@
-# Light Grammar 개발 설계서
+# Mina Grammar development design
 
-2026-12-01 · 초안 v1 · 대상 플랫폼 macOS
+macOS desktop application. The original design was recorded on 2026-12-01. Release-specific results belong in the [roadmap](development-roadmap.md).
 
-## 1. 제품 목표와 범위
+## Product and acceptance scenario
 
-사용자가 TextEdit의 일반 텍스트 문서에 글을 쓰다가 문장 옆의 작은 버튼을 누르면 설정된 AI 공급자를 통해 영어 제안을 받고, 원래 편집기에서 적용 여부를 결정할 수 있게 한다. 첫 버전은 한국어 및 한영 혼용 문장의 영어 번역, 영어 문법 교정, 영어 표현 다듬기를 지원한다. Swift 기반 메뉴 막대 앱 한 개로 배포한다.
+A menu bar app offers Korean-to-English translation and English correction or refinement at the point of writing. The user owns the edit. In plain-text TextEdit, for example, the local checker may flag “She have sent the report.” Clicking the badge requests a suggestion, highlights “has,” and offers Apply or Close. Applying changes only that sentence. A Korean request for a draft by Friday should retain both the deadline and the polite tone. Several English translations can satisfy the same request.
 
-핵심 인수 시나리오는 다음과 같다.
+## Functional design
 
-1. 사용자가 TextEdit에 `She have sent the report.`를 입력하고 잠시 멈춘다. 로컬 검사기가 오류를 발견하면 앱이 `have` 근처에 작은 교정 버튼을 표시한다.
-2. 버튼을 누르면 그 위치에 추천 팝업이 열리고 설정된 AI 공급자에 현재 문장의 제안을 요청한다. 응답이 오면 `She **has** sent the report.`에서 변경된 단어를 강조한다.
-3. 사용자가 **적용**을 누르면 해당 문장만 바뀐다. **닫기** 또는 Esc를 누르면 원문에서 계속 작성한다.
-4. 같은 흐름으로 `금요일까지 초안 공유해 주실 수 있을까요?`에는 **영어로** 버튼과 `Could you share the draft by Friday?` 같은 제안을 표시한다. 번역 결과는 고정 문구가 아니며, 의미와 어조를 기준으로 평가한다.
-
-## 2. 기능 설계
-
-| ID | 동작 | 처리 규칙 |
+| ID | Feature | Behavior |
 |---|---|---|
-| F1 | 편집 대상 감지 | 활성 앱의 포커스·값·선택 변경을 관찰한다. 현재 편집 가능한 필드 하나만 추적한다. 입력 중에는 기존 버튼을 숨기고 마지막 변경 후 500ms에 다시 검사한다. 500ms는 초기 조정값이다. |
-| F2 | 대상과 모드 결정 | 명시적 선택이 있으면 그 범위를 우선한다. 선택이 없으면 커서가 속한 문장을 사용한다. 한글이 포함된 자연어 문장은 한→영, 영어 오류 후보는 영→영 교정, 사용자가 선택한 정상 영어는 영→영 다듬기를 기본값으로 삼는다. 팝업에서 모드를 바꿀 수 있다. |
-| F3 | 로컬 후보 탐지 | 언어 판별과 영어 철자·문법 후보 검사를 기기에서 수행한다. 첫 구현은 Natural Language 및 NSSpellChecker를 사용하고 실제 검출 범위를 검증한다. 현재 문장에서 후보 하나를 대표 위치로 사용하고 제안 단위는 문장 전체로 통일한다. 조합 중임을 확인할 수 있는 편집기에서는 한글 조합이 끝날 때까지 검사를 미룬다. |
-| F4 | 인라인 버튼 배치 | 교정은 첫 오류 범위 인근, 번역·다듬기는 대상 마지막 줄 끝에 배치한다. 글자·커서와 겹치면 줄 아래쪽 여백을 사용한다. 스크롤·창 이동·화면 변경 시 좌표를 다시 조회하고 대상이 보이지 않으면 숨긴다. |
-| F5 | 제안 팝업 | 버튼 클릭 즉시 로딩 상태를 표시한다. 영어 교정·다듬기는 원문과 결과를 로컬에서 비교해 변경 부분을 강조한다. 번역은 전체 결과를 표시한다. 원문과 제안이 같으면 ‘수정할 부분이 없습니다’를 표시한다. 통신 실패 시 같은 대상에 대해 다시 시도할 수 있다. |
-| F6 | 적용과 닫기 | 적용 직전 대상을 재검증한다. 지원되는 편집기에서는 한 번의 편집 동작으로 부분 교체한다. 닫기·Esc·대상 앱 전환 시 팝업을 정리한다. 복사는 사용자가 버튼을 눌렀을 때만 수행한다. |
-| F7 | 설정과 호환성 | 메뉴 막대에서 기능 일시정지, 앱별 활성화, 연결 설정, 손쉬운 사용 권한 상태를 제공한다. 대상 범위의 위치만 모르면 필드 가장자리를 사용한다. 필드 위치까지 모르면 수동 패널을 사용한다. 읽기가 불가능하면 수동 입력, 쓰기가 불가능하면 결과 복사를 제공한다. |
+| F1 | Detect an editing target | Observe the foreground app and its focused field, value, and selection. Hide an obsolete badge on input. Reevaluate after 500 ms of stability. |
+| F2 | Choose text and mode | Prefer an explicit selection, otherwise use the sentence containing the caret. Hangul or mixed Korean/English suggests translation. English issues suggest correction. Selected English without a detected issue suggests refinement. The card also supports explicit mode selection. |
+| F3 | Identify candidates locally | Detect Hangul and use the local spelling/grammar checker for English. Anchor one badge near the first issue and request a suggestion for the whole target. The design calls for deferring evaluation while an adapter can identify active IME composition. Measure actual detector coverage per editor. |
+| F4 | Position the badge | Use issue geometry or the last line of the sentence. Keep the caret and text visible. Reevaluate bounds on scrolling, moving windows, or changing screens. Hide an offscreen card. |
+| F5 | Present a suggestion | Show loading on click, compute word differences locally, show the full translation, and distinguish an unchanged result from failure. Retry only while the original target remains valid. |
+| F6 | Apply or dismiss | Revalidate immediately before a partial replacement. Support one-step undo on approved editing surfaces. Close on dismissal, Esc, or departure. Copy only on user action. |
+| F7 | Configure and degrade gracefully | Expose pause, exclusions, provider settings, and permission state. Fall back to field-edge placement when valid, manual entry when reading is unavailable, or copy when writing is unavailable. |
 
-## 3. 레이어 아키텍처
+## Layers and contracts
 
-사용자 정의 지시문, 전체 기본 문체, 앱별 재정의의 계약은 [문체 프로필 설계](writing-style-profiles.md)에 정의한다.
-
-컴파일 시 의존성은 안쪽을 향한다. 앱 시작점이 구체 구현을 생성하고 생성자로 주입한다. 아래에서 화살표는 호출 순서가 아니라 **왼쪽 모듈이 오른쪽 모듈을 import할 수 있음**을 뜻한다.
+Swift Package targets enforce the dependency graph. The app entry point constructs concrete adapters.
 
 ```text
-LightGrammarApp ──→ Presentation, MacIntegration, AIIntegration, Application
-Presentation ─────→ Application ──→ Domain
-MacIntegration ───→ Application, Domain
-AIIntegration → Application, Domain
+MinaGrammarApp → Presentation, MacIntegration, AIIntegration, Application, Domain
+Presentation   → Application, Domain
+MacIntegration → Application, Domain
+AIIntegration  → Application, Domain
+Application    → Domain
 ```
 
-| 모듈 | 소유하는 책임 | 경계 |
-|---|---|---|
-| Domain | 문장 범위, 작업 모드, 원문과 제안, 의미 보존 규칙 및 적용 가능 여부의 순수 판정 | Foundation 값 타입만 사용한다. 운영체제 핸들, HTTP, 사용자 화면을 참조하지 않는다. |
-| Application | 편집 세션 상태, 후보 평가·제안 요청·적용 유스케이스, 외부 기능을 호출하는 인터페이스 | 포트의 입력·결과와 오류 의미를 소유한다. 구체 어댑터를 생성하지 않는다. |
-| Presentation | 메뉴, 버튼과 팝업, 원문 대비 변경 표시, 적용·닫기 단축키 | AppKit 비활성 패널과 SwiftUI 뷰를 사용한다. 화면 동작을 애플리케이션 명령으로 전달하고 화면 상태를 구독한다. |
-| MacIntegration | Accessibility 관찰과 범위 편집, 로컬 언어 검사, 화면 좌표 변환, 클립보드와 Keychain | AXUIElement와 CFRange의 수명 및 변환을 내부에서 처리한다. 편집기별 예외는 이곳에서 관리한다. |
-| AIIntegration | 공급자별 어댑터의 인증, 요청 생성, 응답 검증, HTTP 오류 변환 | 모델명, 프롬프트, 전송 형식과 공급자 응답 타입을 내부에 둔다. 자격 증명은 주입받는다. |
-| LightGrammarApp | 프로세스 시작·종료, 설정 로딩, 객체 조립과 권한 안내 연결 | 구체 구현을 함께 아는 유일한 모듈이다. 후보 판정이나 적용 정책을 구현하지 않는다. |
+| Module | Responsibility |
+|---|---|
+| Domain | Foundation value types for sentence ranges, modes, styles, inheritance, and pure decisions. |
+| Application | Session state, request assembly, failure/recovery semantics, editor and provider ports, diagnostics policy, and placement decisions. |
+| Presentation | AppKit/SwiftUI badge, cards, settings, capability indicators, diffs, and user commands. |
+| MacIntegration | Accessibility observation, element lifetime, UTF-16 conversion, coordinates, local analysis, editor-specific replacement, Keychain, and local storage. |
+| AIIntegration | Authentication, request/response formats, provider-specific options, cancellation, and failure conversion. |
+| MinaGrammarApp | Process lifecycle, settings, object assembly, menu actions, and integration with macOS permissions. |
 
-첫 구현에서는 단일 저장소 안의 Swift Package 타깃으로 경계를 강제한다. 앱 번들은 조립 타깃을 포함한다. Presentation과 두 Integration 타깃 사이에는 직접 의존성을 허용하지 않는다. 공개 타입은 호출자가 실제로 필요한 값과 동작만 노출한다.
+**EditorAccess / EditorTarget.** The monitor offers snapshots, fresh capture, change notifications, and stop. A target owns identity comparisons, text, bounds, and replacement semantics. Opaque editor identity stays in the adapter. A snapshot binds the app, window/document, field, text range, source, and selection. Normalize screen coordinates before presentation. Distinguish success, target change, permission loss, write failure, and uncertain outcome.
 
-현재 편집기 지원 범위는 TextEdit 일반 텍스트다. 다른 편집기는 후속 요청이 있을 때 범위를 정의한다. 편집기 식별과 구현 등록은 MacIntegration 내부에서 처리한다. 공통 UI는 EditorTarget의 적용 가능 여부로 버튼을 구성하고, 편집기 이름에 따른 분기를 두지 않는다. 새 어댑터는 필요한 읽기·좌표·쓰기 동작을 구현하고 등록한 뒤 해당 편집기에서 UI E2E를 검증한다.
+**SuggestionProvider.** Accept a resolved request and return English replacement text asynchronously. The provider receives the source and system instruction. App IDs, coordinates, document locations, and unrelated profiles stay local. Company Claude access is one supported configuration. Local analysis determines language and optional error range. Clipboard writing is an explicit user operation and can use an in-memory substitute in tests.
 
-### 3.1 레이어 간 계약
+A provider response field change belongs in that provider and its contract tests. A TextEdit range-write change belongs in the TextEdit adapter. A panel layout change belongs in Presentation. Introducing a new writing mode intentionally touches the mode, routing, UI, and instruction. See [style profiles](writing-style-profiles.md) and the [editor support register](editor-support-register.md).
 
-| Application이 정의하는 포트 | 계약 | 구현 교체 예 |
-|---|---|---|
-| EditorAccess | 관찰된 스냅샷 조회, 현재 대상 재조회, 관찰 중지를 제공한다. EditorTarget은 동일 대상 판정, 위치, 적용 가능 여부 및 재검증을 포함한 부분 교체를 담당한다. 현재 교체 결과는 성공 여부로 반환한다. | 새 메일 편집기의 범위 쓰기 처리 |
-| LocalTextAnalyzer | 문장과 선택 여부를 받아 언어, 기본 작업 모드, 선택적 오류 범위를 반환한다. | 로컬 문법 엔진 변경 |
-| SuggestionProvider | 원문·모드·어조를 받아 영어 제안과 선택적 한국어 설명을 비동기로 반환한다. | Claude 어댑터를 다른 공급자 구현으로 교체 |
-| ClipboardWriter | 사용자가 복사를 요청한 결과 문자열을 기록하고 결과를 반환한다. | 테스트용 메모리 구현 |
+## Execution and consistency
 
-편집 스냅샷에는 불투명한 대상 식별자, 문서 세대 번호, UTF-16 기준 대상 범위, 원문, 편집 기능(읽기·위치·쓰기), 선택적 화면 사각형을 담는다. AX 객체는 어댑터가 보관한다. 화면 사각형은 어댑터가 macOS 전역 화면 좌표로 정규화하고 Presentation이 패널 크기와 가시 화면을 기준으로 배치한다. 공급자 요청에는 식별자, 위치, 앱 이름이 들어가지 않는다.
+1. Capture an eligible field and wait for stability. Show a local candidate badge.
+2. On explicit invocation, freeze the target and request identity, open the loading card, and start a provider request.
+3. Validate the owner and request generation before showing success or error. Invalidate on caret movement, edits, focus changes, or close. Drop late callbacks.
+4. Revalidate the focused field, document, UTF-16 range, and original text before writing. Some hosts require a temporary selection. Use only a tested write path. A successful API return by itself cannot establish document replacement.
+5. Block duplicate Apply actions. If completion is uncertain, ask the user to inspect the editor and avoid an automatic second write. Reevaluate selection notifications from our own edit after it completes. See the [popup lifecycle](popup-lifecycle.md).
 
-앱 시작점은 연결 설정에 해당하는 어댑터를 SuggestionProvider로 주입한다. 회사 Claude 키 연결은 이 구조를 사용하는 개인 활용 사례다.
+## Nonfunctional requirements
 
-**변경 영향 예시.** Claude의 응답 필드가 바뀌면 AIIntegration의 Claude 어댑터와 그 계약 테스트를 수정한다. TextEdit의 범위 쓰기 규칙은 MacIntegration의 TextEditTarget에서 수정한다. 버튼의 모양이나 팝업 배치 규칙은 Presentation에서 변경한다. 새로운 사용자 작업 모드를 추가하면 Domain의 모드, Application의 선택 규칙, 화면과 프롬프트에 의도적으로 변경이 전파된다.
+| Area | Goal and verification |
+|---|---|
+| Responsiveness | Measure 100 synthetic inputs of up to 1,000 UTF-16 units on a recorded Mac/OS/build. After debounce, analysis to badge p95 ≤ 150 ms, click to loading p95 ≤ 100 ms, departure to hide p95 ≤ 100 ms. Record network and idle time separately. |
+| Resource use | Coalesce changes, stop observation on pause, keep one current suggestion request. Check observer teardown, candidate counts, and request counts during continuous input and app switches. |
+| Privacy | Exclude protected or disabled targets before body reads. Keep keys in Keychain or the organization's gateway. Inspect transport payloads and diagnostic exports for leaks. [Error reporting](error-reporting.md) |
+| Recovery | Initial request timeout is 20 seconds. Offer configuration guidance, retry timing, or a user-initiated retry according to the error. Keep incomplete responses out of the editor. Test delays, cancellation, malformed data, and reverse completion order. |
+| Editing | Verify Tab acceptance, native Tab after a target change, Esc dismissal, and one-step undo in TextEdit. |
+| Compatibility and quality | Approve direct writes per surface after verifying text boundaries, neighboring content, formatting where relevant, and undo. Check names, quantities, deadlines, negation, and commitment strength on realistic synthetic sentences. |
+| Maintainability | Enforce target dependencies at build time and use fake editors/providers for use-case tests without live keys or AX permission. |
 
-## 4. 실행 흐름과 일관성
+## Implementation and release
 
-버튼과 추천 카드의 시작·종료 조건, 상태 전이, 레이어 책임과 현재 구현의 차이는 [팝업 수명주기 설계](popup-lifecycle.md)에 정의한다.
+Probe editor capabilities first. Connect the complete local UI flow with fixtures and a fake provider. Add a real provider and exercise all three modes, timeout, cancellation, and recovery. Package a versioned DMG, test installation, permissions, update, and relaunch, then validate the file users actually receive. Track minimum verified OS, CPU, editor versions, signing, and distribution channel in the roadmap.
 
-| 현재 상태 | 사건 | 다음 동작 |
-|---|---|---|
-| 대기 | 지원 필드에서 입력 정지 또는 명시적 선택 | 로컬 분석 후 후보가 있으면 버튼 표시 |
-| 버튼 표시 | 클릭 | 대상 스냅샷과 요청 ID를 고정하고 로딩 팝업 표시 |
-| 요청 중 | 같은 요청 ID의 응답 | 대상이 유효하면 제안 또는 오류 표시 |
-| 요청 중 또는 제안 표시 | 새 입력·포커스 변경·닫기 | 요청을 취소하고 상태를 폐기한다. 뒤늦은 응답은 ID로 거른다. |
-| 제안 표시 | 적용 | 중복 클릭을 막고 원래 필드와 문장 범위를 확인한 뒤 부분 교체 |
-| 제안 표시 | 대상 변경 또는 교체 미지원 | 오래된 범위에 쓰지 않는다. 대상 변경은 다시 검사하고, 미지원은 복사를 제공한다. |
-
-영역 읽기와 쓰기가 하나의 트랜잭션으로 보장되지 않는 편집기가 있다. MacIntegration은 쓰기 직전에 앱·필드·범위·원문을 다시 읽는다. 선택을 임시로 이동해야 하는 편집기는 검증된 경로에서만 직접 적용을 허용한다. 전체 필드 재작성은 사용하지 않는다. 쓰기 결과가 불확실하면 자동 재적용을 막고 사용자에게 원문 확인을 안내한다. 적용 중 발생하는 자체 선택 변경 이벤트는 해당 편집 작업의 완료 시점에 한 번 재평가한다.
-
-## 5. 비기능 요구사항
-
-사용자 오류 안내, 개인정보를 제외한 로컬 기록, 진단 파일 내보내기는 [오류 보고 설계](error-reporting.md)에 정의한다.
-
-다음 수치는 초기 목표이며 실측 결과는 구현 후 기록한다.
-
-| 항목 | 목표와 설계 | 검증 방법 |
-|---|---|---|
-| 반응성 | 입력 정지 대기시간 이후 분석 시작부터 버튼 표시까지 p95 150ms 이내, 클릭부터 로딩 표시까지 p95 100ms 이내. 네트워크는 별도 측정한다. | 기준 Mac과 OS 버전을 기록하고 1,000자 이내 문장으로 각 100회 측정 |
-| 리소스 | 편집 이벤트를 합쳐 검사하고, 일시정지 시 관찰자를 해제한다. API 요청은 사용자 동작으로만 생성하고 활성 세션에 한 건만 유지한다. | 연속 입력·앱 전환·대기 시 검사 횟수, API 호출 수, 관찰자 해제를 확인 |
-| 개인정보와 인증 | 보안 입력 필드 및 비활성 앱은 읽기 전에 제외한다. 설정된 공급자의 HTTPS 엔드포인트에 대상 원문과 작업 옵션만 보낸다. 개인 키는 Keychain에 저장하고 조직 공용 키를 사용하는 구성에서는 게이트웨이에 보관한다. 로그에는 원문·제안·키를 기록하지 않는다. | 전송 본문과 로그를 테스트에서 검사하고 권한 철회·키 만료 시나리오를 재현 |
-| 안정성 | 연결 제한시간 초기값 20초. 인증 실패는 설정 안내, 호출 제한은 재시도 가능 시점 안내, 통신·응답 형식 오류는 사용자 재시도를 제공한다. 오류 시 편집기에 쓰지 않는다. | 지연·취소·역순 응답·오류 응답을 주입하고 편집 결과를 비교 |
-| 편집 조작 | 사용자가 문장 옆 버튼으로 추천을 열고 클릭이나 Tab으로 현재 대상에 적용한다. | Tab 한 번으로 부분 교체, 위치 이동 후 일반 Tab, Esc 닫기, ⌘Z 복원을 실제 TextEdit에서 확인한다. |
-| 호환성과 품질 | 서식·링크·문단 경계와 실행 취소를 보존하는 경로만 직접 교체 대상으로 채택한다. 번역·다듬기는 이름, 숫자, 부정, 기한, 약속 강도를 보존한다. | 혼합 서식·이모지·한글 조합 및 업무 문장 평가 세트로 확인 |
-| 유지보수성 | 각 타깃의 허용 의존성과 공개 계약을 빌드에서 점검한다. 유스케이스 테스트는 실제 AX 권한과 공급자 API 키 없이 실행한다. | 패키지 의존성 검사, 가짜 편집기·공급자로 계약 및 상태 전이 테스트 |
-
-## 6. 구현 순서와 출시 판정
-
-1. **편집기 검증.** TextEdit 일반 텍스트 문서를 대상으로 문장 읽기·좌표·스크롤 추적·부분 교체·줄바꿈·실행 취소를 각각 기록한다. 대상 앱과 버전별로 직접 적용, 복사 전용, 수동 입력 중 지원 수준을 표시한다.
-2. **로컬 수직 구현.** 가짜 제안 공급자로 입력 감지부터 버튼·팝업·적용까지 연결한다. 다중 모니터, 팝업을 누를 때 포커스 유지, 요청 중 다른 문서로 이동, 동일 문장이 반복된 문서를 검증한다.
-3. **AI 공급자 연동.** 공통 계약을 구현한 실제 공급자 어댑터를 연결하고 한→영, 영→영 교정·다듬기의 품질, 취소, 시간 초과, 오류 복구를 검증한다. 실제 키를 테스트 픽스처나 저장소에 포함하지 않는다.
-4. **macOS 앱 배포.** 배포 채널에 맞춘 서명 빌드로 새 Mac에서 설치·권한 부여·업데이트 후 재실행을 확인한다. 주력 편집기에서 1절의 시나리오가 통과하고 비기능 측정 결과가 기록되면 버전을 부여한 macOS 앱을 배포하고 해당 채널에서 설치할 수 있는지 확인한다.
-
-확정이 필요한 환경값은 지원할 공급자의 엔드포인트·인증 방식·모델과 배포 채널, 대상 macOS 최저 버전, 지원할 TextEdit 버전이다. 위 호환성·성능 항목은 검증 계획이다.
-
-### API 참조
-
-- [Apple Accessibility 선택 텍스트](https://developer.apple.com/documentation/applicationservices/kaxselectedtextattribute)
-- [Apple Accessibility 범위의 화면 좌표](https://developer.apple.com/documentation/applicationservices/kaxboundsforrangeparameterizedattribute)
-- [Anthropic Messages API](https://platform.claude.com/docs/en/api/messages/create)
+[Apple selected text](https://developer.apple.com/documentation/applicationservices/kaxselectedtextattribute) · [Apple range bounds](https://developer.apple.com/documentation/applicationservices/kaxboundsforrangeparameterizedattribute) · [Anthropic Messages API](https://platform.claude.com/docs/en/api/messages/create)

@@ -9,7 +9,7 @@ public struct StyleProfile: Codable, Identifiable, Equatable {
         self.name = name
         self.instruction = instruction
     }
-    public static let original = StyleProfile(id: "original", name: "기존 문체", instruction: "")
+    public static let original = StyleProfile(id: "original", name: "Original", instruction: "")
 }
 
 public struct StylePreferences: Codable, Equatable {
@@ -20,9 +20,9 @@ public struct StylePreferences: Codable, Equatable {
     public init() {
         version = 1
         profiles = [.original,
-                    StyleProfile(id: "support", name: "고객 지원", instruction: "Use a courteous, helpful customer support tone with a clear next step."),
-                    StyleProfile(id: "business", name: "업무 메일", instruction: "Write concise, professional business English suitable for a work email."),
-                    StyleProfile(id: "friend", name: "친구", instruction: "Write warm, casual conversational English for a close friend. Use natural contractions.")]
+                    StyleProfile(id: "support", name: "Customer support", instruction: "Use a courteous, helpful customer support tone with a clear next step."),
+                    StyleProfile(id: "business", name: "Business email", instruction: "Write concise, professional business English suitable for a work email."),
+                    StyleProfile(id: "friend", name: "Friend", instruction: "Write warm, casual conversational English for a close friend. Use natural contractions.")]
         defaultID = StyleProfile.original.id
         apps = [:]
     }
@@ -38,11 +38,11 @@ public struct StylePreferences: Codable, Equatable {
     }
     public var validationError: String? {
         let ids = Set(profiles.map(\.id))
-        guard ids.count == profiles.count, profiles.contains(.original), ids.contains(defaultID),
-              apps.values.allSatisfy({ $0.isEmpty || ids.contains($0) }) else { return "문체 선택을 확인하세요." }
+        guard ids.count == profiles.count, profiles.contains(where: { $0.id == StyleProfile.original.id && $0.instruction.isEmpty }), ids.contains(defaultID),
+              apps.values.allSatisfy({ $0.isEmpty || ids.contains($0) }) else { return "Check your style selections." }
         let names = profiles.map { $0.name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() }
-        guard !names.contains(""), Set(names).count == names.count else { return "서로 다른 문체 이름을 입력하세요." }
-        guard profiles.allSatisfy({ $0.id == StyleProfile.original.id || !$0.instruction.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }) else { return "각 문체의 지시문을 입력하세요." }
+        guard !names.contains(""), Set(names).count == names.count else { return "Give each style a unique, nonempty name." }
+        guard profiles.allSatisfy({ $0.id == StyleProfile.original.id || !$0.instruction.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }) else { return "Enter an instruction for each style." }
         return nil
     }
 }
