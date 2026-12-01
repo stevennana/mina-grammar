@@ -4,7 +4,7 @@
 
 ## 현재 기준과 다음 개발 대상
 
-Chrome·Safari·VS Code의 후보별 실측 결과와 확장 순서는 [편집기 E2E 가능성 검토](editor-e2e-feasibility.md)에 기록했다. 현재 직접 적용 지원 범위는 TextEdit 일반 텍스트다. 0.0.8에서 [공통 하네스와 Safari 추천·복사 회귀](safari-e2e-0.0.8.md)를 추가했다. 다음 편집기 확장 대상은 [계획 2단계의 Chrome 조건별 회귀](editor-expansion-plan.md)다.
+Chrome·Safari·VS Code의 후보별 실측 결과와 확장 순서는 [편집기 E2E 가능성 검토](editor-e2e-feasibility.md)에 기록했다. 현재 직접 적용 지원 범위는 TextEdit 일반 텍스트다. 0.0.8에서 [공통 하네스와 Safari 추천·복사 회귀](safari-e2e-0.0.8.md)를 추가했다. 다음 구현은 [Chrome 기본 실행 AXRole 비교 실험](editor-expansion-plan.md#6-실행-순서와-중단-기준)이다. 통과 후 브라우저 textarea 쓰기, VS Code 평문 어댑터 순서로 검토한다.
 
 2026-12-01 기준 · 버전 0.0.6 · 최종 UI 변경 `1f52595`. 아래 판정은 누적 검증 기록에 근거한다. 기준 환경은 macOS 15.6.1, Apple Silicon, TextEdit 일반 텍스트다.
 
