@@ -11,7 +11,8 @@ public protocol EditorTarget {
     func apply(_ replacement: String, excluding: Set<String>) -> Bool
 }
 
-public protocol EditorAccess {
+public protocol EditorAccess: AnyObject {
+    var onEdit: (() -> Void)? { get set }
     func snapshot(excluding: Set<String>) -> (any EditorTarget)?
     func capture(excluding: Set<String>) -> (any EditorTarget)?
     func stop()

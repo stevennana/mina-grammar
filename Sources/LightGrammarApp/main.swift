@@ -15,14 +15,16 @@ import AIIntegration
     let defaults = UserDefaults.standard
     var status: NSStatusItem!
     var timer: Timer?
-    var tracked: (any EditorTarget)?
+    let popup = PopupSession()
+    let dismissal = CardDismissal()
+    let editorDismissal = EditorDismissal()
+    var tracked: (any EditorTarget)? { popup.target }
+    var suspended = Set<String>()
     var settled = Date()
     var badgeMode: WritingMode?
     var issue: NSRange?
+    var fallbackAnchor: CGRect?
     var lastRect: CGRect?
-    var manualPosition = false
-    var showingCard = false
-    var dismissed = false
     var modal = false
     var paused = false
     var excluded: Set<String> { Set(defaults.stringArray(forKey: "excluded") ?? []) }
@@ -42,6 +44,19 @@ import AIIntegration
             item.target = self
         }
         status.menu = menu
+        editor.onEdit = { [weak self] in self?.editorDidChange() }
+        let center = NSWorkspace.shared.notificationCenter
+        for name in [NSWorkspace.didActivateApplicationNotification, NSWorkspace.activeSpaceDidChangeNotification] {
+            center.addObserver(self, selector: #selector(contextChanged), name: name, object: nil)
+        }
+        for name in [NSWorkspace.willSleepNotification, NSWorkspace.didWakeNotification,
+                     NSWorkspace.sessionDidResignActiveNotification, NSWorkspace.sessionDidBecomeActiveNotification] {
+            center.addObserver(self, selector: #selector(availability(_:)), name: name, object: nil)
+        }
+        let distributed = DistributedNotificationCenter.default()
+        for name in ["com.apple.screenIsLocked", "com.apple.screenIsUnlocked"] {
+            distributed.addObserver(self, selector: #selector(availability(_:)), name: Notification.Name(name), object: nil)
+        }
         schedule()
         if CommandLine.arguments.contains("--compose") {
             DispatchQueue.main.async { self.manual() }
@@ -54,54 +69,91 @@ import AIIntegration
         }
     }
 
+    @objc func contextChanged() {
+        reset()
+        editor.stop()
+    }
+
+    @objc func availability(_ note: Notification) {
+        switch note.name {
+        case NSWorkspace.willSleepNotification: suspended.insert("sleep")
+        case NSWorkspace.didWakeNotification: suspended.remove("sleep")
+        case NSWorkspace.sessionDidResignActiveNotification: suspended.insert("session")
+        case NSWorkspace.sessionDidBecomeActiveNotification: suspended.remove("session")
+        case Notification.Name("com.apple.screenIsLocked"): suspended.insert("lock")
+        default: suspended.remove("lock")
+        }
+        contextChanged()
+    }
+
+    func editorDidChange() {
+        guard tracked != nil, !modal, !paused else { return }
+        // Preserve an observed departure even if the selection returns before the next timer tick.
+        if popup.cardVisible { reset() }
+        tick()
+    }
+
     func reset() {
+        popup.track(nil)
         session.cancel()
+        editorDismissal.stop()
+        dismissal.stop()
         overlay.hide()
-        tracked = nil
-        showingCard = false
-        manualPosition = false
-        dismissed = false
         badgeMode = nil
         lastRect = nil
+        fallbackAnchor = nil
         issue = nil
     }
 
+    func dismissCard(at target: (any EditorTarget)?) {
+        reset()
+        popup.dismiss(at: target)
+    }
+
     func tick() {
-        guard !modal, !paused else { return }
-        // A manually entered source is independent of the frontmost editor.
-        if showingCard && tracked == nil { return }
+        guard !modal, !paused, suspended.isEmpty else { return }
+        if popup.cardVisible && tracked == nil { return }
         guard let now = editor.snapshot(excluding: excluded) else {
             if tracked != nil { reset() }
             return
         }
         guard let old = tracked, old.matches(now) else {
             reset()
-            tracked = now
+            popup.track(now)
             settled = Date()
             return
         }
-        guard !dismissed, Date().timeIntervalSince(settled) >= 0.5 else { return }
+        guard popup.phase != .dismissed, Date().timeIntervalSince(settled) >= 0.5 else { return }
         if badgeMode == nil {
             let automatic = WritingMode.automatic(now.text)
             if automatic == .correct { issue = LocalGrammarChecker.issue(in: now.text) }
             if automatic == .translate || issue != nil { badgeMode = automatic }
             else if now.selected { badgeMode = .refine }
-            else { dismissed = true; return }
+            else { popup.dismiss(at: now); return }
         }
         guard let mode = badgeMode else { return }
-        if showingCard && manualPosition { return }
         let field = now.fieldFrame
-        let rect = now.anchor(relativeRange: issue) ?? field.map { CGRect(x: $0.maxX - 1, y: $0.maxY - 1, width: 1, height: 1) }
-        guard let rect, field?.intersects(rect) != false, NSScreen.screens.contains(where: { $0.frame.intersects(rect) }) else {
-            if showingCard { session.cancel(); showingCard = false }
+        let anchor = now.anchor(relativeRange: issue)
+        let fieldEdge = field.flatMap { bounds -> CGRect? in
+            guard !bounds.isEmpty else { return nil }
+            return CGRect(x: bounds.maxX - 1, y: bounds.maxY - 1, width: 1, height: 1)
+        }
+        let rect = anchor ?? fallbackAnchor ?? (popup.cardVisible ? nil : fieldEdge)
+        guard let rect, (anchor == nil || field?.intersects(rect) != false), NSScreen.screens.contains(where: { $0.frame.intersects(rect) }) else {
+            if popup.cardVisible { reset(); popup.track(now) }
             overlay.hide()
             lastRect = nil
             return
         }
         guard rect != lastRect else { return }
-        if showingCard { session.cancel(); showingCard = false }
         lastRect = rect
-        overlay.badge(mode: mode, at: rect) { [weak self] in self?.begin(source: now.text, mode: mode, rect: rect) }
+        if popup.cardVisible { overlay.move(to: rect); return }
+        popup.badge()
+        overlay.badge(mode: mode, at: rect) { [weak self] in
+            guard let self, self.popup.phase == .badge, self.tracked?.matches(now) == true else { return }
+            self.fallbackAnchor = anchor == nil ? rect : nil
+            self.begin(source: now.text, mode: mode, rect: rect)
+        }
     }
 
     func fallbackRect() -> CGRect { CGRect(origin: NSEvent.mouseLocation, size: CGSize(width: 1, height: 1)) }
@@ -110,12 +162,13 @@ import AIIntegration
         guard !paused else { return }
         guard let target = editor.capture(excluding: excluded) else { manual(); return }
         reset()
-        tracked = target
+        popup.track(target)
         let mode = WritingMode.automatic(target.text)
         badgeMode = mode
-        let rect = target.anchor(relativeRange: nil) ?? fallbackRect()
+        let anchor = target.anchor(relativeRange: nil)
+        let rect = anchor ?? fallbackRect()
+        fallbackAnchor = anchor == nil ? rect : nil
         lastRect = rect
-        manualPosition = true
         begin(source: target.text, mode: mode, rect: rect)
     }
 
@@ -123,35 +176,52 @@ import AIIntegration
         if let target = tracked {
             guard let now = editor.capture(excluding: excluded), target.matches(now) else { reset(); return }
         }
-        showingCard = true
-        dismissed = false
-        let close: () -> Void = { [weak self] in
-            guard let self else { return }
-            let old = self.tracked
-            self.reset()
-            self.dismissed = true
-            self.tracked = old
+        let owner = tracked
+        let ticket = popup.request()
+        lastRect = rect
+        func valid() -> Bool {
+            guard popup.accepts(ticket) else { return false }
+            if let owner {
+                guard let now = editor.capture(excluding: excluded), owner.matches(now) else { reset(); return false }
+            }
+            return true
         }
+        let close: () -> Void = { [weak self] in
+            guard let self, self.popup.accepts(ticket) else { return }
+            self.dismissCard(at: owner)
+        }
+        if owner != nil { editorDismissal.start(dismiss: close) }
+        dismissal.start(outside: { [weak self] in self?.overlay.containsMouse == false }, dismiss: close)
         func show(_ output: String?, _ message: String?) {
-            let target = tracked
+            guard valid() else { return }
+            if output != nil || message != nil { popup.finish(ticket, success: output != nil) }
             var apply: (() -> Void)?
-            if let target, let output, target.canApply {
+            if let owner, let output, owner.canApply {
                 apply = { [weak self] in
-                    guard let self, self.showingCard else { return }
-                    if target.apply(output, excluding: self.excluded) { close() }
-                    else { close(); NSSound.beep() }
+                    guard let self, valid(), self.popup.beginApply(ticket) else { return }
+                    let success = owner.apply(output, excluding: self.excluded)
+                    self.editor.stop()
+                    self.dismissCard(at: self.editor.capture(excluding: self.excluded))
+                    if !success { NSSound.beep() }
                 }
             }
-            overlay.card(source: source, mode: mode, at: rect, output: output, message: message, copy: {
-                if let output { NSPasteboard.general.clearContents(); NSPasteboard.general.setString(output, forType: .string); close() }
-            }, apply: apply, close: close, request: { [weak self] in self?.begin(source: source, mode: $0, rect: rect) })
+            overlay.card(source: source, mode: mode, at: lastRect ?? rect, output: output, message: message, copy: {
+                if let output, valid() {
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(output, forType: .string)
+                    close()
+                }
+            }, apply: apply, close: close, request: { [weak self] next in
+                guard let self, valid() else { return }
+                self.begin(source: source, mode: next, rect: self.lastRect ?? rect)
+            })
         }
         session.cancel()
         show(nil, nil)
         let provider: SuggestionProvider
         do {
             switch defaults.string(forKey: "provider") {
-            case "examples": provider = Examples()
+            case "examples": provider = Examples(delayMilliseconds: defaults.integer(forKey: "exampleDelayMS"))
             case "keychain":
                 guard let model = defaults.string(forKey: "model"), let key = Secret.read() else {
                     throw ProviderFailure("메뉴에서 Claude 연결을 설정하세요.")
@@ -164,10 +234,7 @@ import AIIntegration
                 } else { provider = Examples() }
             }
         } catch { show(nil, error.localizedDescription); return }
-        session.start(source, mode: mode, provider: provider) { [self] result in
-            if let target = tracked {
-                guard let now = editor.capture(excluding: excluded), target.matches(now) else { reset(); return }
-            }
+        session.start(source, mode: mode, provider: provider) { result in
             switch result {
             case .success(let output): show(output, nil)
             case .failure(let error): show(nil, error.localizedDescription)

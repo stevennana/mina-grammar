@@ -11,11 +11,21 @@ private func attribute(_ element: AXUIElement, _ name: String) -> CFTypeRef? {
 
 class AXTarget: EditorTarget {
     let element: AXUIElement
+    let window: AXUIElement?
+    let documentID: String?
     let document: String
     let selection: CFRange
     let range: NSRange
     public let text: String
     required init(element: AXUIElement, document: String, selection: CFRange, range: NSRange, text: String) {
+        if let raw = attribute(element, kAXWindowAttribute), CFGetTypeID(raw) == AXUIElementGetTypeID() {
+            let window = raw as! AXUIElement
+            self.window = window
+            documentID = attribute(window, kAXDocumentAttribute) as? String
+        } else {
+            window = nil
+            documentID = nil
+        }
         self.element = element
         self.document = document
         self.selection = selection
@@ -26,6 +36,8 @@ class AXTarget: EditorTarget {
     class func capture(from root: AXUIElement) -> AXTarget? {
         guard let raw = attribute(root, kAXFocusedUIElementAttribute), CFGetTypeID(raw) == AXUIElementGetTypeID() else { return nil }
         let element = raw as! AXUIElement
+        if let window = attribute(element, kAXWindowAttribute), CFGetTypeID(window) == AXUIElementGetTypeID(),
+           attribute(window as! AXUIElement, kAXMinimizedAttribute) as? Bool == true { return nil }
         guard let role = attribute(element, kAXRoleAttribute) as? String,
               [kAXTextFieldRole, kAXTextAreaRole, kAXComboBoxRole].contains(role),
               attribute(element, kAXSubroleAttribute) as? String != kAXSecureTextFieldSubrole,
@@ -45,11 +57,27 @@ class AXTarget: EditorTarget {
 
     public func matches(_ other: any EditorTarget) -> Bool {
         guard let other = other as? AXTarget else { return false }
-        return CFEqual(element, other.element) && document.utf16.elementsEqual(other.document.utf16) && range == other.range &&
+        return window == other.window && documentID == other.documentID && CFEqual(element, other.element) && document.utf16.elementsEqual(other.document.utf16) && range == other.range &&
         selection.location == other.selection.location && selection.length == other.selection.length
     }
 
     public var fieldFrame: CGRect? {
+        guard let elementFrame = frame(of: element) else { return nil }
+        var visible = elementFrame
+        var ancestor = element
+        for _ in 0..<12 {
+            guard let parent = attribute(ancestor, kAXParentAttribute), CFGetTypeID(parent) == AXUIElementGetTypeID() else { break }
+            ancestor = parent as! AXUIElement
+            let role = attribute(ancestor, kAXRoleAttribute) as? String
+            if role == kAXScrollAreaRole || role == kAXWindowRole, let bounds = frame(of: ancestor) {
+                visible = visible.intersection(bounds)
+            }
+            if role == kAXWindowRole { break }
+        }
+        return visible
+    }
+
+    private func frame(of element: AXUIElement) -> CGRect? {
         guard let position = attribute(element, kAXPositionAttribute), CFGetTypeID(position) == AXValueGetTypeID(),
               let size = attribute(element, kAXSizeAttribute), CFGetTypeID(size) == AXValueGetTypeID(),
               let primary = NSScreen.screens.first else { return nil }

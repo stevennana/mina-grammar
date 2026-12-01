@@ -17,6 +17,7 @@ private final class OverlayContent<Content: View>: NSHostingView<Content> {
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         panel.isReleasedWhenClosed = false
     }
+    public var containsMouse: Bool { panel.isVisible && panel.frame.contains(NSEvent.mouseLocation) }
     public func hide() { panel.orderOut(nil); panel.contentView = nil }
 
     public func badge(mode: WritingMode, at rect: CGRect, click: @escaping () -> Void) {
@@ -28,9 +29,11 @@ private final class OverlayContent<Content: View>: NSHostingView<Content> {
                      request: @escaping (WritingMode) -> Void) {
         show(VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Menu(mode.rawValue) {
-                    ForEach(WritingMode.allCases, id: \.self) { value in Button(value.rawValue) { request(value) } }
-                }.fixedSize()
+                Picker("작업", selection: Binding(get: { mode }, set: { request($0) })) {
+                    ForEach(WritingMode.allCases, id: \.self) { value in Text(value.rawValue).tag(value) }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
                 Spacer()
                 Button("닫기", action: close).keyboardShortcut(.cancelAction)
             }
@@ -69,14 +72,20 @@ private final class OverlayContent<Content: View>: NSHostingView<Content> {
     }
 
     private func show<V: View>(_ view: V, at rect: CGRect) {
-        guard let screen = NSScreen.screens.first(where: { $0.frame.intersects(rect) }) else { hide(); return }
         let host = OverlayContent(rootView: view.background(.regularMaterial, in: RoundedRectangle(cornerRadius: 9)))
         let size = host.fittingSize
+        panel.contentView = host
+        panel.setContentSize(size)
+        move(to: rect)
+        panel.orderFrontRegardless()
+    }
+
+    public func move(to rect: CGRect) {
+        guard let screen = NSScreen.screens.first(where: { $0.frame.intersects(rect) }) else { hide(); return }
+        let size = panel.frame.size
         let frame = screen.visibleFrame
         let x = max(frame.minX, min(rect.maxX, frame.maxX - size.width))
         let y = rect.minY - size.height - 2
-        panel.contentView = host
-        panel.setFrame(CGRect(origin: CGPoint(x: x, y: y < frame.minY ? min(rect.maxY + 2, frame.maxY - size.height) : y), size: size), display: true)
-        panel.orderFrontRegardless()
+        panel.setFrameOrigin(CGPoint(x: x, y: y < frame.minY ? min(rect.maxY + 2, frame.maxY - size.height) : y))
     }
 }

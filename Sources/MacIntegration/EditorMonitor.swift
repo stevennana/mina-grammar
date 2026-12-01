@@ -13,6 +13,8 @@ public final class EditorMonitor: EditorAccess {
     private var cached: AXTarget?
     private let events = [kAXValueChangedNotification, kAXSelectedTextChangedNotification]
 
+    public var onEdit: (() -> Void)?
+
     public init() {}
     public func stop() {
         if let observer {
@@ -40,13 +42,16 @@ public final class EditorMonitor: EditorAccess {
             var created: AXObserver?
             let status = AXObserverCreate(app.processIdentifier, { _, _, _, context in
                 guard let context else { return }
-                Unmanaged<EditorMonitor>.fromOpaque(context).takeUnretainedValue().dirty = true
+                let monitor = Unmanaged<EditorMonitor>.fromOpaque(context).takeUnretainedValue()
+                monitor.dirty = true
+                monitor.onEdit?()
             }, &created)
             if status == .success, let created {
                 observer = created
                 let root = AXUIElementCreateApplication(app.processIdentifier)
-                _ = AXObserverAddNotification(created, root, kAXFocusedUIElementChangedNotification as CFString,
-                                              Unmanaged.passUnretained(self).toOpaque())
+                for name in [kAXFocusedUIElementChangedNotification, kAXFocusedWindowChangedNotification] {
+                    _ = AXObserverAddNotification(created, root, name as CFString, Unmanaged.passUnretained(self).toOpaque())
+                }
                 CFRunLoopAddSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(created), .commonModes)
             }
         }

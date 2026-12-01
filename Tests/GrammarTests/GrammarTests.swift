@@ -49,3 +49,35 @@ func liveProvider() async throws {
     let refined = try await provider.suggest("I just wanted to ask if you could send the draft by Friday.", mode: .refine)
     #expect(refined.localizedCaseInsensitiveContains("draft") && refined.localizedCaseInsensitiveContains("Friday"))
 }
+
+@Test @MainActor func popupRejectsOldActionsAndDoubleApply() {
+    let popup = PopupSession()
+    let first = popup.request()
+    let retry = popup.request()
+    popup.finish(first, success: true)
+    #expect(popup.phase == .loading)
+    #expect(!popup.accepts(first))
+    popup.finish(retry, success: true)
+    #expect(popup.beginApply(retry))
+    #expect(!popup.beginApply(retry))
+    popup.track(nil)
+    let next = popup.request()
+    popup.finish(retry, success: false)
+    #expect(popup.phase == .loading && popup.accepts(next))
+    popup.dismiss(at: nil)
+    #expect(!popup.accepts(next))
+}
+
+@Test @MainActor func dismissedRequestCannotReopenCard() async throws {
+    let session = SuggestionSession()
+    let popup = PopupSession()
+    let ticket = popup.request()
+    session.start("She have sent the report.", mode: .correct, provider: Examples(delayMilliseconds: 50)) { _ in
+        Issue.record("A cancelled provider completion reached the presentation layer")
+    }
+    await Task.yield()
+    popup.dismiss(at: nil)
+    session.cancel()
+    try await Task.sleep(nanoseconds: 100_000_000)
+    #expect(!popup.accepts(ticket))
+}

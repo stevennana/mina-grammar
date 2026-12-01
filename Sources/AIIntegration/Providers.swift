@@ -8,8 +8,15 @@ public struct ProviderFailure: LocalizedError {
 }
 
 public struct Examples: SuggestionProvider {
-    public init() {}
+    private let delayMilliseconds: Int
+    public init(delayMilliseconds: Int = 0) { self.delayMilliseconds = min(30000, max(0, delayMilliseconds)) }
     public func suggest(_ text: String, mode: WritingMode) async throws -> String {
+        if delayMilliseconds > 0 {
+            // Simulate a transport that still delivers its result after local cancellation.
+            await withCheckedContinuation { continuation in
+                DispatchQueue.global().asyncAfter(deadline: .now() + .milliseconds(delayMilliseconds)) { continuation.resume() }
+            }
+        }
         switch (mode, text) {
         case (.correct, "She have sent the report."): return "She has sent the report."
         case (.translate, "금요일까지 초안 공유해 주실 수 있을까요?"): return "Could you share the draft by Friday?"
