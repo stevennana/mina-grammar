@@ -27,6 +27,8 @@ public extension SuggestionProvider {
         cancel()
         let id = generation
         request = Task {
+            guard id == generation else { return }
+            EditorTestEvent.request.emit()
             let result: Result<String, Error>
             do { result = .success(try await provider.suggest(SuggestionRequest(text: text, mode: mode, style: style))) }
             catch { result = .failure(error) }

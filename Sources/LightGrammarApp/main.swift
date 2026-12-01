@@ -179,26 +179,29 @@ import AIIntegration
             else { popup.dismiss(at: now); return }
         }
         guard let mode = badgeMode else { return }
-        let field = now.fieldFrame
-        let anchor = now.anchor(relativeRange: issue)
-        let fieldEdge = field.flatMap { bounds -> CGRect? in
-            guard !bounds.isEmpty else { return nil }
-            return CGRect(x: bounds.maxX - 1, y: bounds.maxY - 1, width: 1, height: 1)
-        }
-        let rect = anchor ?? fallbackAnchor ?? (popup.cardVisible ? nil : fieldEdge)
-        guard let rect, (anchor == nil || field?.intersects(rect) != false), NSScreen.screens.contains(where: { $0.frame.intersects(rect) }) else {
+        let placement = EditorPlacement.resolve(character: now.anchor(relativeRange: issue), field: now.fieldFrame,
+                                                manual: fallbackAnchor)
+        guard let placement, NSScreen.screens.contains(where: { $0.frame.intersects(placement.rect) }) else {
             if popup.cardVisible { reset(); popup.track(now) }
             overlay.hide()
             lastRect = nil
             return
         }
+        let rect = placement.rect
         guard rect != lastRect else { return }
+        if popup.cardVisible && placement.kind == .fieldEdge {
+            // A moving field does not establish that the original line is still visible.
+            reset()
+            popup.track(now)
+            return
+        }
         lastRect = rect
         if popup.cardVisible { overlay.move(to: rect); return }
         popup.badge()
+        EditorTestEvent(rawValue: placement.kind.rawValue)?.emit()
         overlay.badge(mode: mode, at: rect) { [weak self] in
             guard let self, self.popup.phase == .badge, self.tracked?.matches(now) == true else { return }
-            self.fallbackAnchor = anchor == nil ? rect : nil
+            self.fallbackAnchor = nil
             self.begin(source: now.text, mode: mode, rect: rect, clickStart: PopupTiming.start())
         }
         PopupTiming.end(.badge, since: analysisStart)
@@ -216,9 +219,10 @@ import AIIntegration
         let mode: WritingMode = automatic == .correct && issue == nil && target.selected ? .refine : automatic
         badgeMode = mode
         overlay.enableKeyboardNavigation()
-        let anchor = target.anchor(relativeRange: nil)
-        let rect = anchor ?? fallbackRect()
-        fallbackAnchor = anchor == nil ? rect : nil
+        guard let placement = EditorPlacement.resolve(character: target.anchor(relativeRange: nil),
+                                                      field: target.fieldFrame, manual: fallbackRect()) else { return }
+        let rect = placement.rect
+        fallbackAnchor = placement.kind == .manual ? rect : nil
         lastRect = rect
         begin(source: target.text, mode: mode, rect: rect)
     }
@@ -267,6 +271,7 @@ import AIIntegration
                 apply = { [weak self] in
                     guard let self, valid(), self.popup.beginApply(ticket) else { return false }
                     let writeAttempt = DiagnosticAttempt()
+                    EditorTestEvent.apply.emit()
                     let result = owner.apply(output, excluding: self.excluded)
                     self.editor.stop()
                     self.dismissCard(at: self.editor.capture(excluding: self.excluded))

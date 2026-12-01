@@ -40,8 +40,13 @@ public final class EditorMonitor: EditorAccess {
 
     public func snapshot(excluding: Set<String>, requireFresh: Bool) -> (any EditorTarget)? {
         guard hasPermission, let app = NSWorkspace.shared.frontmostApplication,
-              let id = app.bundleIdentifier, !excluding.contains(id),
+              let id = app.bundleIdentifier,
               app.processIdentifier != ProcessInfo.processInfo.processIdentifier else { stop(); return nil }
+        if excluding.contains(id) {
+            EditorTestEvent.excludedSkipped.emit()
+            stop()
+            return nil
+        }
         if pid != app.processIdentifier {
             stop()
             pid = app.processIdentifier

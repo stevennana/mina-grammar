@@ -12,7 +12,7 @@ public final class EditorTabShortcut {
 
     public func arm(accept: @escaping () -> Bool) -> Bool {
         disarm()
-        guard !held, let pid = NSWorkspace.shared.frontmostApplication?.processIdentifier,
+        guard !held, !IsSecureEventInputEnabled(), let pid = NSWorkspace.shared.frontmostApplication?.processIdentifier,
               pid != ProcessInfo.processInfo.processIdentifier else { return false }
         let mask = CGEventMask(1 << CGEventType.keyDown.rawValue | 1 << CGEventType.keyUp.rawValue)
         guard let tap = CGEvent.tapCreateForPid(pid: pid, place: .headInsertEventTap, options: .defaultTap,

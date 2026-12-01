@@ -2,9 +2,9 @@
 
 macOS 편집기에서 문장 옆 버튼을 눌러 한국어를 영어로 번역하거나 영어를 교정·다듬는 메뉴 막대 앱입니다. AI 공급자는 교체할 수 있으며 Anthropic Messages와 OpenAI 호환 Chat Completions를 지원합니다.
 
-## 0.0.7 로컬 테스트용 DMG
+## 0.0.8 로컬 테스트용 DMG
 
-`./scripts/package-dmg.sh --local`을 실행하면 `.build/releases/LightGrammar-0.0.7.dmg`와 SHA-256 파일이 생성됩니다. DMG에서 LightGrammar를 Applications로 복사한 뒤 이미지를 추출하고 앱을 실행합니다. 이 버전은 Apple Silicon에서 검증한 로컬 서명 빌드이며 Apple 공증은 후속 릴리스에서 진행합니다.
+`./scripts/package-dmg.sh --local`을 실행하면 `.build/releases/LightGrammar-0.0.8.dmg`와 SHA-256 파일이 생성됩니다. DMG에서 LightGrammar를 Applications로 복사한 뒤 이미지를 추출하고 앱을 실행합니다. 이 버전은 Apple Silicon에서 검증한 로컬 서명 빌드이며 Apple 공증은 후속 릴리스에서 진행합니다.
 
 ## 개발 빌드 실행
 
@@ -26,7 +26,7 @@ Swift 6 도구와 macOS 13 이상을 대상으로 합니다. 이 개발 빌드�
 1. 메뉴 막대의 **Aa → 직접 입력…**에서 문장을 입력하면 권한 설정 전에도 추천과 복사를 사용해 볼 수 있습니다.
 2. 다른 앱의 문장을 감지하려면 **Aa → 설정… → 편집기 → 권한 요청**을 누르고 시스템 설정에서 Light Grammar에 권한을 부여합니다.
 3. TextEdit에서 한글 문장을 입력하고 잠시 멈추거나 영어 문장을 선택합니다. 문장 옆 버튼을 누르면 제안이 열립니다. 교정·다듬기·영어로 모드를 바꿀 수 있습니다. 자동 버튼이 나타나지 않으면 **Aa → 현재 문장 확인**을 사용합니다.
-4. TextEdit에서 추천 결과에 **적용 ⇥**가 보이면 편집기에 커서를 둔 채 **Tab**을 한 번 눌러 현재 문장 또는 선택 범위만 교체합니다. ⌘Z로 되돌릴 수 있습니다. 커서를 다른 위치로 옮기면 Tab은 편집기의 기본 동작을 수행합니다. 다른 편집기에서는 결과를 **복사**해 사용할 수 있습니다. TextEdit 일반 텍스트에서 직접 적용, 줄바꿈 보존, 한 번의 실행 취소를 확인했습니다. 이번 버전의 편집기 지원 범위는 TextEdit 일반 텍스트이며, 다른 편집기는 후속 요청에 따라 추가합니다.
+4. TextEdit에서 추천 결과에 **적용 ⇥**가 보이면 편집기에 커서를 둔 채 **Tab**을 한 번 눌러 현재 문장 또는 선택 범위만 교체합니다. ⌘Z로 되돌릴 수 있습니다. 커서를 다른 위치로 옮기면 Tab은 편집기의 기본 동작을 수행합니다. 다른 편집기에서는 결과를 **복사**해 사용할 수 있습니다. TextEdit 일반 텍스트에서 직접 적용, 줄바꿈 보존, 한 번의 실행 취소를 확인했습니다. Safari의 일반 HTML 입력란(textarea)과 기본 서식 입력란(contenteditable)은 추천·복사 경로를 검증했습니다. Safari에서 Tab은 브라우저의 기본 동작을 수행합니다.
 
 키가 없는 기본 실행은 로컬 고정 예제를 사용합니다. **직접 입력…**에 `She have sent the report.` 또는 `금요일까지 초안 공유해 주실 수 있을까요?`를 입력해 볼 수 있습니다.
 
@@ -51,6 +51,18 @@ LIGHT_GRAMMAR_LIVE_TEST=1 swift test --disable-xctest --filter liveProvider
 기본 테스트는 UTF-16 범위·한영 혼용, 요청 교체, 엔드포인트 검증을 다룹니다. 실제 연결 테스트는 영어 교정 결과와 번역·다듬기 결과의 기한·대상을 검사합니다.
 
 오류 복구 UI는 실행 인자 `-provider examples -exampleFailFirst YES`로 재현할 수 있습니다. TextEdit에서 `I just wanted to ask if you could share the draft.`를 선택하고 다듬기를 누르면 첫 요청이 실패합니다. 같은 위치에서 다시 시도하면 예제 제안이 표시됩니다.
+
+## 설치본 편집기 회귀
+
+Light Grammar를 종료한 뒤 아래 명령을 실행합니다. 드라이버와 앱에 손쉬운 사용 권한이 필요합니다. 드라이버가 생성한 Safari 시험 탭·TextEdit 문서를 활성 상태로 두세요. 로컬 예제 모드는 실패·지연 응답을 재현하고, 각 실행의 JSON 결과와 종료 코드로 통과 여부를 확인할 수 있습니다.
+
+```sh
+./scripts/test-editors.sh /Applications/LightGrammar.app
+# 선택한 실제 공급자에 합성 한국어 문장 1건을 전송
+./scripts/test-editors.sh /Applications/LightGrammar.app --live
+```
+
+기본 시험은 추천 복사 값을 대조한 뒤 기존 클립보드를 복구합니다. TextEdit Tab 회귀는 보안 입력이 활성화된 동안 실행할 수 없으므로 비밀번호 필드에서 포커스를 이동한 뒤 시작합니다. [지원 범위와 측정 결과](docs/safari-e2e-0.0.8.md)
 
 ## 팝업 성능 측정
 

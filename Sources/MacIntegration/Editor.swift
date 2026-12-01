@@ -3,7 +3,7 @@ import ApplicationServices
 import Domain
 import Application
 
-private func attribute(_ element: AXUIElement, _ name: String) -> CFTypeRef? {
+func attribute(_ element: AXUIElement, _ name: String) -> CFTypeRef? {
     var value: CFTypeRef?
     guard AXUIElementCopyAttributeValue(element, name as CFString, &value) == .success else { return nil }
     return value
@@ -35,18 +35,24 @@ class AXTarget: EditorTarget {
         self.text = text
     }
 
+    class func accepts(_ element: AXUIElement) -> Bool { true }
+
     class func capture(from root: AXUIElement, appID: String) -> AXTarget? {
         guard let raw = attribute(root, kAXFocusedUIElementAttribute), CFGetTypeID(raw) == AXUIElementGetTypeID() else { return nil }
         let element = raw as! AXUIElement
         if let window = attribute(element, kAXWindowAttribute), CFGetTypeID(window) == AXUIElementGetTypeID(),
            attribute(window as! AXUIElement, kAXMinimizedAttribute) as? Bool == true { return nil }
+        if attribute(element, kAXSubroleAttribute) as? String == kAXSecureTextFieldSubrole {
+            EditorTestEvent.secureSkipped.emit()
+            return nil
+        }
         guard let role = attribute(element, kAXRoleAttribute) as? String,
               [kAXTextFieldRole, kAXTextAreaRole, kAXComboBoxRole].contains(role),
-              attribute(element, kAXSubroleAttribute) as? String != kAXSecureTextFieldSubrole,
               let value = attribute(element, kAXSelectedTextRangeAttribute), CFGetTypeID(value) == AXValueGetTypeID() else { return nil }
         var selection = CFRange()
-        guard AXValueGetValue(value as! AXValue, .cfRange, &selection),
-              let text = attribute(element, kAXValueAttribute) as? String,
+        guard AXValueGetValue(value as! AXValue, .cfRange, &selection), accepts(element) else { return nil }
+        EditorTestEvent.readBody.emit()
+        guard let text = attribute(element, kAXValueAttribute) as? String,
               let range = Sentence.range(in: text, selection: NSRange(location: selection.location, length: selection.length)) else { return nil }
         let candidate = (text as NSString).substring(with: range)
         guard !candidate.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
@@ -108,7 +114,7 @@ class AXTarget: EditorTarget {
 }
 
 enum AXEditor {
-    private static let targets: [String: AXTarget.Type] = [TextEditTarget.bundleID: TextEditTarget.self]
+    private static let targets: [String: AXTarget.Type] = [TextEditTarget.bundleID: TextEditTarget.self, SafariTarget.bundleID: SafariTarget.self]
 
     public static func capture(excluding: Set<String>) -> AXTarget? {
         guard AXIsProcessTrusted(), let app = NSWorkspace.shared.frontmostApplication,

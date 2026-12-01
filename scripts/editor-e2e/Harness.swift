@@ -1,0 +1,153 @@
+import AppKit
+import ApplicationServices
+
+struct TestFailure: Error, CustomStringConvertible { let description: String; init(_ message: String) { description = message } }
+
+func expect(_ condition: Bool, _ message: String) throws {
+    if !condition { throw TestFailure(message) }
+}
+
+// Wait for an observable condition, not an assumed UI animation duration.
+func until<T>(_ message: String, seconds: Double = 5, _ read: () -> T?) throws -> T {
+    let end = ProcessInfo.processInfo.systemUptime + seconds
+    repeat {
+        if let value = read() { return value }
+        Thread.sleep(forTimeInterval: 0.03)
+    } while ProcessInfo.processInfo.systemUptime < end
+    throw TestFailure(message)
+}
+
+func attr(_ el: AXUIElement, _ name: String) -> CFTypeRef? {
+    var value: CFTypeRef?
+    guard AXUIElementCopyAttributeValue(el, name as CFString, &value) == .success else { return nil }
+    return value
+}
+
+func element(_ value: CFTypeRef?) -> AXUIElement? {
+    guard let value, CFGetTypeID(value) == AXUIElementGetTypeID() else { return nil }
+    return (value as! AXUIElement)
+}
+
+func find(_ el: AXUIElement, depth: Int = 0, _ predicate: (AXUIElement) -> Bool) -> AXUIElement? {
+    if predicate(el) { return el }
+    guard depth < 10 else { return nil }
+    for child in attr(el, kAXChildrenAttribute) as? [AXUIElement] ?? [] {
+        if let result = find(child, depth: depth + 1, predicate) { return result }
+    }
+    return nil
+}
+
+func runOpen(_ url: URL, in name: String) throws {
+    let command = Process()
+    command.executableURL = URL(fileURLWithPath: "/usr/bin/open")
+    command.arguments = ["-a", name, url.path]
+    try command.run()
+    command.waitUntilExit()
+    try expect(command.terminationStatus == 0, "Could not open fixture in " + name)
+}
+
+/// Input actions are allowed only while the unique fixture window owns focus.
+struct FixtureWindow {
+    let pid: pid_t
+    let root: AXUIElement
+    let title: String
+    init(appID: String, title: String) throws {
+        self.title = title
+        let app = try until("Fixture did not acquire focus: " + title, seconds: 12) { () -> NSRunningApplication? in
+            guard let app = NSWorkspace.shared.frontmostApplication, app.bundleIdentifier == appID,
+                  let w = element(attr(AXUIElementCreateApplication(app.processIdentifier), kAXFocusedWindowAttribute)),
+                  (attr(w, kAXTitleAttribute) as? String)?.contains(title) == true else { return nil }
+            return app
+        }
+        pid = app.processIdentifier
+        root = AXUIElementCreateApplication(pid)
+    }
+    func check() throws {
+        guard NSWorkspace.shared.frontmostApplication?.processIdentifier == pid,
+              let window = element(attr(root, kAXFocusedWindowAttribute)),
+              (attr(window, kAXTitleAttribute) as? String)?.contains(title) == true else {
+            throw TestFailure("Fixture lost focus; stopping input")
+        }
+    }
+    var field: AXUIElement? { element(attr(root, kAXFocusedUIElementAttribute)) }
+    func key(_ code: CGKeyCode, flags: CGEventFlags = []) throws {
+        try check()
+        for down in [true, false] {
+            guard let event = CGEvent(keyboardEventSource: CGEventSource(stateID: .combinedSessionState), virtualKey: code, keyDown: down) else { throw TestFailure("Cannot create input event") }
+            event.flags = flags
+            event.postToPid(pid)
+            if down { Thread.sleep(forTimeInterval: 0.08) }
+        }
+    }
+    func close() { try? key(13, flags: .maskCommand) }
+}
+
+final class InstalledApp {
+    let process = Process()
+    let trace: URL
+    let file: FileHandle
+    init(bundle: URL, directory: URL, arguments: [String], examples: Bool = true) throws {
+        trace = directory.appendingPathComponent(UUID().uuidString + ".trace")
+        FileManager.default.createFile(atPath: trace.path, contents: nil)
+        file = try FileHandle(forWritingTo: trace)
+        process.executableURL = bundle.appendingPathComponent("Contents/MacOS/LightGrammar")
+        process.arguments = ["--editor-e2e", "-diagnosticFiles", "NO"] + (examples ? ["-provider", "examples"] : []) + arguments
+        process.standardError = file
+        try process.run()
+    }
+    func stop() {
+        if process.isRunning {
+            NSRunningApplication(processIdentifier: process.processIdentifier)?.terminate()
+            if (try? until("quit", seconds: 2, { self.process.isRunning ? nil : true })) == nil { process.terminate(); process.waitUntilExit() }
+        }
+        try? file.close()
+    }
+    func count(_ name: String) throws -> Int {
+        try String(contentsOf: trace, encoding: .utf8).split(separator: "\n").filter { $0 == "LG_EDITOR " + name }.count
+    }
+    func control(_ name: String) -> AXUIElement? {
+        let app = AXUIElementCreateApplication(process.processIdentifier)
+        for window in attr(app, kAXWindowsAttribute) as? [AXUIElement] ?? [] {
+            if let result = find(window, {
+                guard attr($0, kAXRoleAttribute) as? String == kAXButtonRole else { return false }
+                return attr($0, kAXTitleAttribute) as? String == name || attr($0, kAXDescriptionAttribute) as? String == name
+            }) { return result }
+        }
+        return nil
+    }
+    func press(_ name: String, from window: FixtureWindow) throws {
+        let el = try until("Missing button: " + name) { self.control(name) }
+        try window.check()
+        try expect(AXUIElementPerformAction(el, kAXPressAction as CFString) == .success, "Press failed: " + name)
+    }
+    var panel: CGRect? {
+        let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly,.excludeDesktopElements], kCGNullWindowID) as? [[String:Any]] ?? []
+        for w in windows where w[kCGWindowOwnerPID as String] as? Int32 == process.processIdentifier
+            && w[kCGWindowLayer as String] as? Int == Int(CGWindowLevelForKey(.floatingWindow)) {
+            if let bounds = w[kCGWindowBounds as String] { return CGRect(dictionaryRepresentation: bounds as! CFDictionary) }
+        }
+        return nil
+    }
+    func copy(expected: String, from window: FixtureWindow) throws {
+        let board = NSPasteboard.general
+        let generation = board.changeCount
+        let original = try (board.pasteboardItems ?? []).map { item -> NSPasteboardItem in
+            let snapshot = NSPasteboardItem()
+            for type in item.types {
+                guard let data = item.data(forType: type), snapshot.setData(data, forType: type) else {
+                    throw TestFailure("Cannot preserve current clipboard; copy test not started")
+                }
+            }
+            return snapshot
+        }
+        try expect(board.changeCount == generation, "Clipboard changed before copy test")
+        try press("복사", from: window)
+        _ = try until("Copy did not update clipboard") { board.changeCount != generation ? true : nil }
+        let testGeneration = board.changeCount
+        try expect(board.string(forType: .string) == expected, "Copied suggestion mismatch")
+        if board.changeCount == testGeneration {
+            board.clearContents()
+            if !original.isEmpty { board.writeObjects(original) }
+        }
+    }
+}

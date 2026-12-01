@@ -1,0 +1,57 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><title>Light Grammar test</title>
+<style>
+body { font: 18px system-ui; padding: 12px; min-height: 250vh }
+#field { display: block; font: 18px system-ui; padding: 8px; width: 480px; }
+</style>
+<h1>Light Grammar E2E</h1><main></main><label>Next <input id="other"></label>
+<script>
+const kind = '__KIND__';
+document.title = decodeURIComponent(location.pathname.split('/').pop());
+const phrase = '금요일까지 초안 공유해 주실 수 있을까요?';
+const lines = ['Before 🙂.', phrase, 'Between.', phrase, 'After.'];
+const field = document.createElement(kind === 'rich' ? 'div' : kind === 'secure' ? 'input' : 'textarea');
+field.id = 'field';
+if (kind === 'rich') {
+  field.contentEditable = 'true';
+  field.setAttribute('role', 'textbox');
+  field.setAttribute('aria-multiline', 'true');
+  lines.forEach((text, i) => {
+    if (i) field.append(document.createElement('br'));
+    const span = document.createElement(i === 3 ? 'strong' : 'span');
+    span.append(text);
+    field.append(span);
+  });
+} else if (kind === 'secure') {
+  field.type = 'password';
+  field.value = 'synthetic-only';
+} else { field.rows = 6; field.value = lines.join('\n'); }
+document.querySelector('main').append(field);
+function target(select) {
+  window.scrollTo(0, 0);
+  field.focus();
+  if (kind === 'secure') return;
+  if (kind === 'rich') {
+    const node = field.querySelector('strong').firstChild;
+    const range = document.createRange();
+    range.setStart(node, select ? 0 : 4);
+    range.setEnd(node, select ? node.length : 4);
+    const selection = getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+  } else {
+    const start = field.value.lastIndexOf(phrase);
+    field.setSelectionRange(start + (select ? 0 : 4), start + (select ? phrase.length : 4));
+  }
+}
+window.addEventListener('load', () => setTimeout(() => target(false), 200));
+// Fixture-only input, sent to this window by the native test driver.
+window.addEventListener('keydown', event => {
+  if (!event.ctrlKey || !event.altKey) return;
+  const actions = {
+    Digit1: () => target(false), Digit2: () => target(true),
+    Digit3: () => document.querySelector('#other').focus(),
+    Digit4: () => window.scrollBy(0, 36), Digit5: () => window.scrollBy(0, innerHeight)
+  };
+  if (actions[event.code]) { event.preventDefault(); actions[event.code](); }
+});
+</script></html>
