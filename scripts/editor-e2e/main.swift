@@ -44,13 +44,13 @@ func browserCase(_ kind: String, app: InstalledApp, html: String, directory: URL
     let before = try app.count("request")
     _ = try until("No character-positioned badge") { app.control("Translate") }
     // Compare the actual panel against the second occurrence, not just the availability of coordinates.
-    var span = CFRange(location: NSMaxRange(second) - 1, length: 1)
+    var span = CFRange(location: second.location, length: 1)
     var raw: CFTypeRef?
     let axRange = AXValueCreate(.cfRange, &span)!
     var bounds = CGRect.zero
     guard AXUIElementCopyParameterizedAttributeValue(field, kAXBoundsForRangeParameterizedAttribute as CFString, axRange, &raw) == .success,
           let raw, CFGetTypeID(raw) == AXValueGetTypeID(), AXValueGetValue(raw as! AXValue, .cgRect, &bounds), let panel = app.panel,
-          bounds.height > 0, abs(bounds.maxX - panel.minX) <= 6, abs(bounds.maxY - panel.minY) <= 8 else {
+          bounds.height > 0, abs(bounds.minX - panel.minX) <= 6, abs(bounds.maxY - panel.minY) <= 8 else {
         throw TestFailure("Badge not adjacent to target characters")
     }
     try expect(try app.count("request") == before, "Badge requested AI")
@@ -185,7 +185,9 @@ func textEditCase(_ app: InstalledApp, directory: URL, actions: String = "both")
 
 func multilineBadge(_ app: InstalledApp, directory: URL) throws {
     let title = "MinaPlacement-" + UUID().uuidString + ".txt"
-    let body = "Thisss is the first line.\nThe last selected line ends here 🙂\nOutside the selection."
+    let middleSentence = "\u{B2E4}\u{C74C}."
+    let wrapped = Array(repeating: "Another short phrase", count: 10).joined(separator: " ") + "."
+    let body = "Thisss is the first line.\nThe last selected line ends here 🙂\nOK. " + middleSentence + "\n" + wrapped
     let file = directory.appendingPathComponent(title)
     try body.write(to: file, atomically: true, encoding: .utf8)
     try runOpen(file, in: "TextEdit")
@@ -194,27 +196,32 @@ func multilineBadge(_ app: InstalledApp, directory: URL) throws {
     let field = try until("Missing multiline fixture") { window.field.flatMap { attr($0,kAXValueAttribute) as? String == body ? $0 : nil } }
     let ns = body as NSString
     let last = ns.range(of: "🙂")
-    var span = CFRange(location: 0, length: NSMaxRange(last) + 1)
-    try expect(AXUIElementSetAttributeValue(field,kAXSelectedTextRangeAttribute as CFString,AXValueCreate(.cfRange,&span)!) == .success, "Cannot select two lines")
-    var glyph = CFRange(location: last.location, length: last.length)
-    var raw: CFTypeRef?
-    var bounds = CGRect.zero
-    guard AXUIElementCopyParameterizedAttributeValue(field,kAXBoundsForRangeParameterizedAttribute as CFString,
-              AXValueCreate(.cfRange,&glyph)!, &raw) == .success, let raw,
-          CFGetTypeID(raw) == AXValueGetTypeID(), AXValueGetValue(raw as! AXValue,.cgRect,&bounds), bounds.height > 0 else {
-        throw TestFailure("Missing last-line bounds")
+    let short = ns.range(of: "Thisss")
+    let middle = ns.range(of: "selected line")
+    for (label, range, lastGlyph) in [("short selection", short, NSRange(location: NSMaxRange(short)-1, length: 1)),
+                                      ("mid-paragraph selection", middle, NSRange(location: NSMaxRange(middle)-1, length: 1)),
+                                      ("multiline selection with trailing newline", NSRange(location: 0, length: NSMaxRange(last)+1), last)] {
+        var span = CFRange(location: range.location, length: range.length)
+        try expect(AXUIElementSetAttributeValue(field, kAXSelectedTextRangeAttribute as CFString, AXValueCreate(.cfRange,&span)!) == .success, "Cannot select fixture range")
+        try expectLeftBadge(app, field: field, first: NSRange(location: range.location, length: 1), last: lastGlyph, label: "TextEdit " + label)
     }
-    _ = try until("Badge did not reach the bottom-right of the last selected line") {
-        guard app.control("Correct") != nil || app.control("Refine") != nil, let badge = app.panel else { return nil as Bool? }
-        return abs(badge.minX - bounds.maxX) <= 6 && abs(badge.minY - bounds.maxY - 2) <= 6 ? true : nil
+    let sentence = ns.range(of: middleSentence)
+    let wrap = ns.range(of: wrapped)
+    for (label, selection, measured) in [("caret in second sentence", NSRange(location:sentence.location+1,length:0), sentence),
+                                          ("soft-wrapped selection",wrap,wrap)] {
+        var span = CFRange(location:selection.location,length:selection.length)
+        try expect(AXUIElementSetAttributeValue(field,kAXSelectedTextRangeAttribute as CFString,AXValueCreate(.cfRange,&span)!) == .success,
+                   "Cannot set TextEdit fixture selection")
+        try expectLeftBadge(app, field: field, first: NSRange(location:measured.location,length:1),
+                            last:NSRange(location:NSMaxRange(measured)-1,length:1), label:"TextEdit " + label,
+                            multiline:label == "soft-wrapped selection")
     }
-    record("TextEdit: multiline badge below the last selected glyph, including selection of its trailing newline")
 }
 
 func run() throws {
     let option = CommandLine.arguments.count == 4 ? CommandLine.arguments[3] : ""
     let live = option == "--live"
-    guard CommandLine.arguments.count == 3 || (CommandLine.arguments.count == 4 && ["--selection-attachment", "--selection-stale", "--selection-chrome","--selection-copy", "--selection-textedit", "--slack", "--tab-insert", "--live", "--late-copy", "--late-focus", "--notes", "--messages", "--unregistered", "--ignore-write", "--paste", "--chrome-translate", "--chrome", "--vscode", "--chrome-default", "--vscode-default"].contains(option)) else {
+    guard CommandLine.arguments.count == 3 || (CommandLine.arguments.count == 4 && ["--selection-attachment", "--selection-stale", "--selection-chrome","--selection-copy", "--selection-textedit", "--slack-placement", "--slack", "--tab-insert", "--live", "--late-copy", "--late-focus", "--notes", "--messages", "--unregistered", "--ignore-write", "--paste", "--chrome-translate", "--chrome", "--vscode", "--chrome-default", "--vscode-default"].contains(option)) else {
         throw TestFailure("Expected a bundle, a fixture template and at most one documented editor test option")
     }
     guard AXIsProcessTrusted() else { throw TestFailure("Driver requires Accessibility permission") }
@@ -239,6 +246,10 @@ func run() throws {
         try isolatedEditor(bundle: bundle, directory: dir, html: html, chrome: option.hasPrefix("--chrome"),
                            forceAccessibility: !option.hasSuffix("-default") && option != "--chrome-translate",
                            googleTranslate: option == "--chrome-translate")
+        return
+    }
+    if option == "--slack-placement" {
+        try slackPlacement(bundle: bundle, directory: dir)
         return
     }
     if option == "--slack" {

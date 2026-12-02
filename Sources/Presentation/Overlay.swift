@@ -161,7 +161,7 @@ private final class SuggestionPanel: NSPanel {
         guard let screen = NSScreen.screens.first(where: { $0.frame.intersects(rect) }) else { hide(); return }
         let size = panel.frame.size
         let frame = screen.visibleFrame
-        let x = max(frame.minX, min(rect.maxX, frame.maxX - size.width))
+        let x = max(frame.minX, min(rect.minX, frame.maxX - size.width))
         let y = rect.minY - size.height - 2
         panel.setFrameOrigin(CGPoint(x: x, y: y < frame.minY ? min(rect.maxY + 2, frame.maxY - size.height) : y))
     }

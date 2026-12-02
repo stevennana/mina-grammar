@@ -172,3 +172,39 @@ final class InstalledApp {
         }
     }
 }
+
+func expectLeftBadge(_ app: InstalledApp, field: AXUIElement, first: NSRange, last: NSRange, label: String, allowFieldEdge: Bool = false, multiline: Bool = false) throws {
+    func bounds(_ range: NSRange) throws -> CGRect {
+        var span = CFRange(location: range.location, length: range.length)
+        var raw: CFTypeRef?
+        var rect = CGRect.zero
+        guard AXUIElementCopyParameterizedAttributeValue(field, kAXBoundsForRangeParameterizedAttribute as CFString,
+                  AXValueCreate(.cfRange,&span)!, &raw) == .success, let raw,
+              CFGetTypeID(raw) == AXValueGetTypeID(), AXValueGetValue(raw as! AXValue,.cgRect,&rect), rect.height > 0 else {
+            throw TestFailure("Missing fixture glyph bounds for " + label)
+        }
+        return rect
+    }
+    if allowFieldEdge, (try? bounds(first)) == nil,
+       (try? bounds(NSRange(location:first.location,length:NSMaxRange(last)-first.location))) == nil {
+        guard let position = attr(field,kAXPositionAttribute), let size = attr(field,kAXSizeAttribute) else { throw TestFailure("Missing field frame") }
+        var origin = CGPoint.zero
+        var dimensions = CGSize.zero
+        try expect(AXValueGetValue(position as! AXValue,.cgPoint,&origin) && AXValueGetValue(size as! AXValue,.cgSize,&dimensions), "Invalid field frame")
+        _ = try until("Field-edge fallback missing for " + label) {
+            guard let panel = app.panel else { return nil as Bool? }
+            return abs(panel.minX - origin.x - dimensions.width) <= 6 &&
+                abs(panel.minY - origin.y - (multiline ? dimensions.height : 0) - 2) <= 6 ? true : nil
+        }
+        record(label + ": empty text bounds; verified visible field-edge fallback")
+        return
+    }
+    let start = try bounds(first)
+    let end = try bounds(last)
+    if multiline { try expect(end.minY >= start.maxY - 1, "Fixture must span distinct visual lines") }
+    _ = try until("Incorrect bottom-left position for " + label) {
+        guard let badge = app.panel, ["Translate","Correct","Refine"].contains(where: { app.control($0) != nil }) else { return nil as Bool? }
+        return abs(badge.minX - start.minX) <= 6 && abs(badge.minY - end.maxY - 2) <= 6 ? true : nil
+    }
+    record(label + ": actual panel aligned below the selected text at its left edge")
+}

@@ -243,7 +243,7 @@ import AIIntegration
             else { popup.dismiss(at: now); return }
         }
         guard let mode = badgeMode else { return }
-        let placement = EditorPlacement.resolve(for: now, issue: issue, manual: fallbackAnchor)
+        let placement = EditorPlacement.resolve(for: now, manual: fallbackAnchor)
         guard let placement, NSScreen.screens.contains(where: { $0.frame.intersects(placement.rect) }) else {
             if popup.cardVisible { reset(); popup.track(now) }
             overlay.hide()
@@ -301,7 +301,7 @@ import AIIntegration
         let mode: WritingMode = automatic == .correct && issue == nil && target.selected ? .refine : automatic
         badgeMode = mode
         overlay.enableKeyboardNavigation()
-        guard let placement = EditorPlacement.resolve(for: target, issue: nil, manual: fallbackRect()) else { return }
+        guard let placement = EditorPlacement.resolve(for: target, manual: fallbackRect()) else { return }
         let rect = placement.rect
         fallbackAnchor = placement.kind == .manual ? rect : nil
         lastRect = rect

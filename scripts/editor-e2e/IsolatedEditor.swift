@@ -74,6 +74,28 @@ func isolatedEditor(bundle: URL, directory: URL, html: String, chrome: Bool, for
             targetRange(field).flatMap { $0.location == span.location && $0.length == span.length ? true : nil }
         }
     }
+    if chrome {
+        let body = original as NSString
+        let multilineEnd = body.range(of: "Between.").location
+        for (key, label, selection) in [(CGKeyCode(22), "short", NSRange(location: 0, length: 6)),
+                                        (26, "mid-paragraph", body.range(of: "tween")),
+                                        (28, "multiline", NSRange(location: 0, length: multilineEnd))] {
+            try window.key(key, flags: fixtureFlags)
+            _ = try until("Missing Chrome test selection") { targetRange(field).flatMap {
+                $0.location == selection.location && $0.length == selection.length ? true : nil
+            }}
+            let multiple = label == "multiline"
+            try expectLeftBadge(app, field: field, first: NSRange(location: selection.location,length: 1),
+                                last: NSRange(location:NSMaxRange(selection) - (multiple ? 2 : 1),length:1),
+                                label:"Chrome " + label, allowFieldEdge:true, multiline:multiple)
+        }
+        try window.key(19, flags: fixtureFlags)
+        _ = try until("Restore Chrome translation selection") { targetRange(field).flatMap {
+            $0.location == span.location && $0.length == span.length ? true : nil
+        }}
+        try expectLeftBadge(app, field: field, first: NSRange(location: span.location,length: 1),
+                            last: NSRange(location:NSMaxRange(span)-1,length:1), label:"Chrome textarea", allowFieldEdge:true)
+    }
     try app.press("Translate", from: window)
     try app.press("Insert", from: window)
     let expected = (original as NSString).replacingCharacters(in: span, with: answer)

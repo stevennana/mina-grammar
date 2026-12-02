@@ -11,11 +11,13 @@ public protocol EditorTarget {
     var fieldFrame: CGRect? { get }
     func matches(_ other: any EditorTarget) -> Bool
     func ownsApplyFeedback(at current: any EditorTarget) -> Bool
-    func anchor(relativeRange: NSRange?) -> CGRect?
+    func characterBounds(_ relativeRange: NSRange) -> CGRect?
+    func paragraphBounds(_ relativeRange: NSRange) -> CGRect?
     @MainActor func apply(_ replacement: String, excluding: Set<String>) async -> ApplyResult
 }
 
 public extension EditorTarget {
+    func paragraphBounds(_ relativeRange: NSRange) -> CGRect? { nil }
     func ownsApplyFeedback(at current: any EditorTarget) -> Bool { matches(current) }
 }
 

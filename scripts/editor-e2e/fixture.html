@@ -25,7 +25,11 @@ if (kind === 'rich') {
   field.type = 'password';
   field.value = 'synthetic-only';
 } else { field.rows = 6; field.value = lines.join('\n'); }
-if (kind === 'chrome') document.querySelector('#other').value = 'I just wanted to ask if you could share the draft.';
+if (kind === 'chrome') {
+  const other = document.querySelector('#other');
+  other.value = 'I just wanted to ask if you could share the draft.';
+  other.style.width = '520px'; // Keep the full test selection visible at the default zoom.
+}
 document.querySelector('main').append(field);
 function target(select) {
   window.scrollTo(0, 0);
@@ -51,7 +55,10 @@ window.addEventListener('keydown', event => {
   const actions = {
     Digit1: () => target(false), Digit2: () => target(true),
     Digit3: () => document.querySelector('#other').focus(),
-    Digit4: () => window.scrollBy(0, 36), Digit5: () => window.scrollBy(0, innerHeight)
+    Digit4: () => window.scrollBy(0, 36), Digit5: () => window.scrollBy(0, innerHeight),
+    Digit6: () => field.setSelectionRange(0, 6),
+    Digit7: () => field.setSelectionRange(field.value.indexOf('tween'), field.value.indexOf('tween') + 5),
+    Digit8: () => field.setSelectionRange(0, field.value.indexOf('Between.'))
   };
   if (actions[event.code]) { event.preventDefault(); actions[event.code](); }
 });

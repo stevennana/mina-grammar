@@ -12,7 +12,7 @@ private struct FixtureTarget: EditorTarget {
     let selected = true
     let fieldFrame: CGRect? = nil
     func matches(_ other: any EditorTarget) -> Bool { other is FixtureTarget }
-    func anchor(relativeRange: NSRange?) -> CGRect? { nil }
+    func characterBounds(_ relativeRange: NSRange) -> CGRect? { nil }
     func apply(_ replacement: String, excluding: Set<String>) -> ApplyResult { .writeFailed }
 }
 

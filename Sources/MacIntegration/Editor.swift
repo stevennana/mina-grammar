@@ -159,15 +159,16 @@ class AXTarget: EditorTarget {
                       width: dimensions.width, height: dimensions.height)
     }
 
-    public func anchor(relativeRange: NSRange?) -> CGRect? {
-        let relative = relativeRange ?? NSRange(location: max(0, range.length - 1), length: min(1, range.length))
+    func paragraphBounds(_ relativeRange: NSRange) -> CGRect? { nil }
+
+    public func characterBounds(_ relative: NSRange) -> CGRect? {
         var span = CFRange(location: range.location + relative.location, length: relative.length)
         guard let input = AXValueCreate(.cfRange, &span) else { return nil }
         var output: CFTypeRef?
         guard AXUIElementCopyParameterizedAttributeValue(element, kAXBoundsForRangeParameterizedAttribute as CFString, input, &output) == .success,
               let output, CFGetTypeID(output) == AXValueGetTypeID() else { return nil }
         var rect = CGRect.zero
-        guard AXValueGetValue(output as! AXValue, .cgRect, &rect), rect.height > 0,
+        guard AXValueGetValue(output as! AXValue, .cgRect, &rect), !rect.isEmpty, !rect.isInfinite,
               let primary = NSScreen.screens.first else { return nil }
         rect.origin.y = primary.frame.maxY - rect.maxY
         return rect

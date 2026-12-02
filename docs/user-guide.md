@@ -99,7 +99,7 @@ For an error, follow **Connection settings** or **Retry** in the card. To share 
 
 ## Edit a selection with a shortcut
 
-For a multiline selection, the inline button appears below the right end of the last selected line. If the editor provides only the field bounds, the fallback is the lower-right edge of the visible field.
+The inline button aligns with the start of a sentence. For a wrapped or multiline target, it appears below the selected text at the left. A verified paragraph can supply an approximate position when character bounds are missing. If only the input field is measurable, the button stays at its visible edge.
 
 Select the paragraphs you want to edit and press **Control–Option–G**. In **Settings → General → Edit selection shortcut**, you can choose Control–Option–M or Off. Resolve a shortcut conflict there and click Save.
 
