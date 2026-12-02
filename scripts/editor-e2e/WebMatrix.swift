@@ -157,6 +157,7 @@ private func matrixCase(_ window: FixtureWindow, bundle: URL, directory: URL, id
         }
         throw TestFailure("No " + mode + " badge; exact selection=" + String(selected == englishSample) + "; " + meta)
     }
+    let originalCaret = caret ? window.field.flatMap(targetRange) : nil
     try app.press(mode, from:window)
     if kind == "frame-switch" {
         _ = try until("Request not dispatched in frame A") { (try? app.count("request")) == 1 ? true : nil }
@@ -177,7 +178,16 @@ private func matrixCase(_ window: FixtureWindow, bundle: URL, directory: URL, id
     app.stop()
     app = try launch()
     try window.check()
-    if window.field.flatMap({ attr($0,kAXSelectedTextAttribute) as? String }) != englishSample {
+    if caret {
+        guard let originalCaret, originalCaret.length == 0 else { throw TestFailure("Missing original caret") }
+        func caretRestored() -> Bool {
+            window.field.flatMap(targetRange).map { $0.location == originalCaret.location && $0.length == 0 } == true
+        }
+        if !caretRestored() {
+            try window.key(19, flags:fixtureFlags)
+            _ = try until("Fixture caret did not return to its original offset") { caretRestored() ? true : nil }
+        }
+    } else if window.field.flatMap({ attr($0,kAXSelectedTextAttribute) as? String }) != englishSample {
         try selectSample()
         if nativeShadow { try selectShadowText() }
     }
