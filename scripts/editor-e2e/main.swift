@@ -221,7 +221,7 @@ func multilineBadge(_ app: InstalledApp, directory: URL) throws {
 func run() throws {
     let option = CommandLine.arguments.count == 4 ? CommandLine.arguments[3] : ""
     let live = option == "--live"
-    guard CommandLine.arguments.count == 3 || (CommandLine.arguments.count == 4 && ["--selection-attachment", "--selection-stale", "--selection-chrome","--selection-copy", "--selection-textedit", "--slack-placement", "--slack", "--tab-insert", "--live", "--late-copy", "--late-focus", "--notes", "--messages", "--unregistered", "--ignore-write", "--paste", "--chrome-translate", "--chrome", "--vscode", "--chrome-default", "--vscode-default"].contains(option)) else {
+    guard CommandLine.arguments.count == 3 || (CommandLine.arguments.count == 4 && ["--web-chrome","--web-safari","--selection-attachment", "--selection-stale", "--selection-chrome","--selection-copy", "--selection-textedit", "--slack-placement", "--slack", "--tab-insert", "--live", "--late-copy", "--late-focus", "--notes", "--messages", "--unregistered", "--ignore-write", "--paste", "--chrome-translate", "--chrome", "--vscode", "--chrome-default", "--vscode-default"].contains(option)) else {
         throw TestFailure("Expected a bundle, a fixture template and at most one documented editor test option")
     }
     guard AXIsProcessTrusted() else { throw TestFailure("Driver requires Accessibility permission") }
@@ -236,6 +236,10 @@ func run() throws {
     defer { try? FileManager.default.removeItem(at: dir) }
     if ["--late-copy", "--late-focus", "--notes", "--messages", "--unregistered", "--ignore-write", "--paste"].contains(option) {
         try preparedEditor(bundle: bundle, directory: dir, option: option)
+        return
+    }
+    if option.hasPrefix("--web-") {
+        try webMatrix(bundle: bundle, directory: dir, chrome: option == "--web-chrome")
         return
     }
     if option.hasPrefix("--selection-") {
@@ -348,7 +352,7 @@ var report: [String: Any] = ["passed": failure == nil, "cases": results, "os": P
 if CommandLine.arguments.count >= 2, let bundle = Bundle(url: URL(fileURLWithPath: CommandLine.arguments[1])) {
     report["version"] = bundle.object(forInfoDictionaryKey: "CFBundleShortVersionString")
 }
-for id in ["com.apple.Safari", "com.apple.TextEdit", "com.apple.Notes", "com.apple.MobileSMS", "com.tinyspeck.slackmacgap"] {
+for id in ["com.google.Chrome", "com.apple.Safari", "com.apple.TextEdit", "com.apple.Notes", "com.apple.MobileSMS", "com.tinyspeck.slackmacgap"] {
     if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) {
         report[id] = Bundle(url: url)?.object(forInfoDictionaryKey: "CFBundleShortVersionString")
     }

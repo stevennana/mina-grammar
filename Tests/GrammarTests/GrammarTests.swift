@@ -21,6 +21,14 @@ func preservesParagraphBoundary(separator: String) throws {
     #expect(Sentence.range(in: text, selection: NSRange(location: expected.location + 3, length: 0)) == expected)
 }
 
+@Test func caretAtSentenceStartAndDocumentEnd() {
+    let text = "Before. Second sentence."
+    let second = (text as NSString).range(of:"Second sentence.")
+    for offset in [second.location, NSMaxRange(second)] {
+        #expect(Sentence.range(in:text, selection:NSRange(location:offset,length:0)) == second)
+    }
+}
+
 @Test func endpointValidation() throws {
     for url in ["http://localhost", "https://user@example.com", "https://example.com?token=x"] {
         #expect(throws: SuggestionFailure.self) { try Claude(model: "model", key: "example", baseURL: url) }

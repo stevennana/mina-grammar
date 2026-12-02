@@ -80,3 +80,7 @@ SF-01, CH-01/02, and VS-01 now supply a Copy default in Settings. These hosts ha
 On Slack 4.53.292 and macOS 15.6.1 the first focused-element lookup returned no element. Reading the application role exposed an AXTextArea for the Quill composer. The Slack adapter repeats the focus lookup after a role query when necessary. When character bounds are empty and the target ends a plain Quill paragraph, the adapter uses the matching rendered text element’s bounds. The field-edge fallback remains available when the paragraph or its bounds cannot be identified. The Slack fixture compares the actual panel position with the rendered text end.
 
 Run `scripts/test-editors.sh /Applications/MinaGrammar.app --slack` with Mina Grammar closed and a focused, unsent disposable Slack draft containing only `I just wanted to ask if you could share the draft.`. The local examples provider exercises Refine, Copy, Insert and Undo. This case covers the desktop composer. Threads, canvas editors and other Slack releases need separate verification.
+
+## Browser editing hosts in 0.0.21
+
+The browser editing-host matrix exercises native controls, structured editors, shadow roots, iframe boundaries and read-only surfaces. It records exact insertion, browser whitespace normalization, Undo, and detached selection independently. Keep these results scoped to the recorded browser, editor version and integration mode. [Fixtures, results and retest conditions](web-editor-matrix.md)

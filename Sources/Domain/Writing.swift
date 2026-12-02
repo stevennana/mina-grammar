@@ -36,7 +36,7 @@ public enum Sentence {
         if selection.length > 0 { return selection }
         var result: NSRange?
         source.enumerateSubstrings(in: NSRange(location: 0, length: source.length), options: .bySentences) { _, range, enclosing, stop in
-            if NSLocationInRange(selection.location, enclosing) || NSMaxRange(range) == selection.location {
+            if NSLocationInRange(selection.location, enclosing) || (selection.location == source.length && NSMaxRange(range) == selection.location) {
                 result = range
                 stop.pointee = true
             }

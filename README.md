@@ -2,7 +2,7 @@
 
 Mina Grammar is a macOS menu bar app for translating Korean into English, correcting English grammar, and refining wording. Click the button beside a sentence to request a suggestion from your configured AI provider. The app sends the target text and the writing instruction when you ask for a suggestion.
 
-**[Download Mina Grammar 0.0.20 for Apple Silicon](https://github.com/stevennana/mina-grammar/releases/download/v0.0.20/MinaGrammar-0.0.20.dmg)** · [Release notes and SHA-256 checksum](https://github.com/stevennana/mina-grammar/releases/tag/v0.0.20)
+**[Download Mina Grammar 0.0.21 for Apple Silicon](https://github.com/stevennana/mina-grammar/releases/download/v0.0.21/MinaGrammar-0.0.21.dmg)** · [Release notes and SHA-256 checksum](https://github.com/stevennana/mina-grammar/releases/tag/v0.0.21)
 
 Tested on macOS 15.6.1. The app is ad hoc signed and has no Apple notarization ticket.
 
@@ -21,6 +21,8 @@ Tested on macOS 15.6.1. The app is ad hoc signed and has no Apple notarization t
 ## Edit multiple paragraphs
 
 Select text, press **Control–Option–G**, edit the draft, and choose Translate, Correct or Refine. Recognized code and image data stay on your Mac. In hosts that expose only Copy, use the result clipboard to paste the suggestion yourself. [Selection shortcut guide](docs/user-guide.md#edit-a-selection-with-a-shortcut)
+
+See the [Chrome and Safari compatibility matrix](docs/web-editor-matrix.md) for tested iframe configurations, JavaScript editors and spacing limitations.
 
 ## Editor support
 
@@ -46,7 +48,7 @@ cd mina-grammar
 ./scripts/package-dmg.sh --local
 ```
 
-Open `.build/releases/MinaGrammar-0.0.20.dmg` and drag the app to Applications. To choose your own display name and file name, for example:
+Open `.build/releases/MinaGrammar-0.0.21.dmg` and drag the app to Applications. To choose your own display name and file name, for example:
 
 ```sh
 APP_NAME="Steven's Grammar" ./scripts/package-dmg.sh --local

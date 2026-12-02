@@ -50,6 +50,7 @@ public struct EditorPlacement {
 /// Fixed event names only; the installed test harness counts these on its private stderr.
 public enum EditorTestEvent: String {
     case selectionShortcutReady, selectionInvoked, selectionBlocked
+    case writeConfirmed, writeUnconfirmed
     case staleFeedbackSkipped, readBody, request, apply, directWrite, pasteWrite, character, endpoints, paragraph, fieldEdge, manual, secureSkipped, excludedSkipped
     private static let enabled = CommandLine.arguments.contains("--editor-e2e")
     public func emit() {

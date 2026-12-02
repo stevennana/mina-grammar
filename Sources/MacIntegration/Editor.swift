@@ -16,9 +16,10 @@ class AXTarget: EditorTarget {
     let documentID: String?
     let document: String
     let selection: CFRange
+    let documentSelection: NSRange
     let range: NSRange
     public let text: String
-    required init(sourceAppID: String, element: AXUIElement, document: String, selection: CFRange, range: NSRange, text: String) {
+    required init(sourceAppID: String, element: AXUIElement, document: String, selection: CFRange, documentSelection: NSRange, range: NSRange, text: String) {
         if let raw = attribute(element, kAXWindowAttribute), CFGetTypeID(raw) == AXUIElementGetTypeID() {
             let window = raw as! AXUIElement
             self.window = window
@@ -31,6 +32,7 @@ class AXTarget: EditorTarget {
         self.element = element
         self.document = document
         self.selection = selection
+        self.documentSelection = documentSelection
         self.range = range
         self.text = text
     }
@@ -42,10 +44,18 @@ class AXTarget: EditorTarget {
 
     class func accepts(_ element: AXUIElement) -> Bool { true }
 
+    class func acceptsInlineRole(_ role: String, of element: AXUIElement) -> Bool {
+        [kAXTextFieldRole, kAXTextAreaRole, kAXComboBoxRole].contains(role)
+    }
+
     class func acceptsSelection(_ element: AXUIElement) -> Bool { accepts(element) }
     class func allowsDocumentCopy(_ element: AXUIElement) -> Bool { false }
     class func selectionFocus(in root: AXUIElement) async throws -> AXUIElement? { focusedElement(in: root) }
     var hasPlainSelectionContext: Bool { false }
+
+    class func documentSelection(in text: String, selection: NSRange, element: AXUIElement) -> NSRange? {
+        selection
+    }
 
     class func capture(from root: AXUIElement, appID: String) -> AXTarget? {
         guard let element = focusedElement(in: root) else { return nil }
@@ -56,16 +66,17 @@ class AXTarget: EditorTarget {
             return nil
         }
         guard let role = attribute(element, kAXRoleAttribute) as? String,
-              [kAXTextFieldRole, kAXTextAreaRole, kAXComboBoxRole].contains(role),
+              acceptsInlineRole(role, of: element),
               let value = attribute(element, kAXSelectedTextRangeAttribute), CFGetTypeID(value) == AXValueGetTypeID() else { return nil }
         var selection = CFRange()
         guard AXValueGetValue(value as! AXValue, .cfRange, &selection), accepts(element) else { return nil }
         EditorTestEvent.readBody.emit()
         guard let text = attribute(element, kAXValueAttribute) as? String,
-              let range = Sentence.range(in: text, selection: NSRange(location: selection.location, length: selection.length)) else { return nil }
+              let normalized = documentSelection(in: text, selection: NSRange(location: selection.location, length: selection.length), element: element),
+              let range = Sentence.range(in: text, selection: normalized) else { return nil }
         let candidate = (text as NSString).substring(with: range)
         guard !candidate.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
-        return self.init(sourceAppID: appID, element: element, document: text, selection: selection, range: range, text: candidate)
+        return self.init(sourceAppID: appID, element: element, document: text, selection: selection, documentSelection: normalized, range: range, text: candidate)
     }
 
     var diagnosticEditor: DiagnosticEditor { .other }
@@ -81,21 +92,28 @@ class AXTarget: EditorTarget {
 
     var preferredInsertion: InsertionMethod? { nil }
 
+    // AX actions and geometry use the host's coordinate space. The expected document
+    // after replacement always uses the range in AXValue.
+    private var nativeStart: Int { selection.location + (range.location - documentSelection.location) }
+
     func selectedTargetMatches(excluding: Set<String>) -> Bool {
         guard NSWorkspace.shared.frontmostApplication?.bundleIdentifier == sourceAppID,
               let current = AXEditor.capture(excluding: excluding), sameOrigin(as: current) else { return false }
-        return current.selection.location == range.location && current.selection.length == range.length &&
+        return current.selected && current.range == range &&
             current.document.utf16.elementsEqual(document.utf16)
+    }
+
+    func selectReplacementRange() -> Bool {
+        guard nativeStart >= 0 else { return false }
+        var span = CFRange(location: nativeStart, length: range.length)
+        guard let value = AXValueCreate(.cfRange, &span) else { return false }
+        return AXUIElementSetAttributeValue(element, kAXSelectedTextRangeAttribute as CFString, value) == .success
     }
 
     @MainActor func apply(_ replacement: String, excluding: Set<String>) async -> ApplyResult {
         guard AXIsProcessTrusted() else { return .permission }
         guard let current = AXEditor.capture(excluding: excluding), current.matches(self) else { return .changed }
-        if selection.location != range.location || selection.length != range.length {
-            var span = CFRange(location: range.location, length: range.length)
-            guard let value = AXValueCreate(.cfRange, &span),
-                  AXUIElementSetAttributeValue(element, kAXSelectedTextRangeAttribute as CFString, value) == .success else { return .writeFailed }
-        }
+        if !selected && !selectReplacementRange() { return .writeFailed }
         let expected = (document as NSString).replacingCharacters(in: range, with: replacement)
         var settable = DarwinBoolean(false)
         let status = AXUIElementIsAttributeSettable(element, kAXSelectedTextAttribute as CFString, &settable)
@@ -128,7 +146,7 @@ class AXTarget: EditorTarget {
         guard let target = current as? AXTarget, sameOrigin(as: target) else { return false }
         // Selecting the sentence is part of applying from a caret.
         return target.document.utf16.elementsEqual(document.utf16) &&
-            target.selection.location == range.location && target.selection.length == range.length
+            target.selected && target.range == range
     }
 
     public var fieldFrame: CGRect? {
@@ -162,7 +180,7 @@ class AXTarget: EditorTarget {
     func paragraphBounds(_ relativeRange: NSRange) -> CGRect? { nil }
 
     public func characterBounds(_ relative: NSRange) -> CGRect? {
-        var span = CFRange(location: range.location + relative.location, length: relative.length)
+        var span = CFRange(location: nativeStart + relative.location, length: relative.length)
         guard let input = AXValueCreate(.cfRange, &span) else { return nil }
         var output: CFTypeRef?
         guard AXUIElementCopyParameterizedAttributeValue(element, kAXBoundsForRangeParameterizedAttribute as CFString, input, &output) == .success,

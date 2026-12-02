@@ -359,6 +359,7 @@ import AIIntegration
                     Task { @MainActor in
                         guard self.popup.ownsApply(ticket), self.appPolicy.allowed(for: owner.sourceAppID).insert else { return }
                         let result = await owner.apply(output, excluding: self.excluded)
+                        (result == .success ? EditorTestEvent.writeConfirmed : .writeUnconfirmed).emit()
                         if self.popup.ownsApply(ticket) {
                             self.editor.stop()
                             self.dismissCard(at: self.editor.capture(excluding: self.excluded))
