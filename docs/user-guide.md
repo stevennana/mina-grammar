@@ -2,12 +2,12 @@
 
 ## Install and try your first suggestion
 
-1. Download the Apple Silicon DMG from the [0.0.17 release](https://github.com/stevennana/mina-grammar/releases/tag/v0.0.17). Open the DMG and drag the app to the **Applications** shortcut. Eject the image and launch the copy in Applications. To build the image yourself, follow the [developer guide](developer-guide.md).
+1. Download the Apple Silicon DMG from the [0.0.18 release](https://github.com/stevennana/mina-grammar/releases/tag/v0.0.18). Open the DMG and drag the app to the **Applications** shortcut. Eject the image and launch the copy in Applications. To build the image yourself, follow the [developer guide](developer-guide.md).
 2. On first launch, select an AI connection and click **Save**. Choose **Automatic** to continue without entering credentials. Reopen **AI Connection** from the pencil menu → **Settings**.
 3. For inline suggestions, follow the [Accessibility setup steps](#enable-accessibility). Manage per-app behavior in the App permissions table under **Settings → Editor**.
 4. In a TextEdit plain-text document, select `She have sent the report.` and click its inline badge. Choose **Correct** to request a correction from your provider.
 
-Custom builds use the name chosen at build time. The 0.0.17 download uses ad hoc signing. Gatekeeper may restrict a copy downloaded from the internet.
+Custom builds use the name chosen at build time. The 0.0.18 download uses ad hoc signing. Gatekeeper may restrict a copy downloaded from the internet.
 
 In the Slack desktop composer, select an English sentence to refine it. For a plain paragraph, look just below the end of the text. The button can appear at the input field’s edge when Slack does not expose usable text bounds.
 

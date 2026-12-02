@@ -2,7 +2,7 @@
 
 ## Current scope
 
-[Version 0.0.17](https://github.com/stevennana/mina-grammar/releases/tag/v0.0.17) ships an Apple Silicon DMG. TextEdit and Notes support direct replacement on tested plain-text surfaces. Messages and the Slack desktop composer support targeted paste on the tested surfaces. Safari defaults to Copy, with Insert available by app preference. Chrome and VS Code remain conditional. The [support register](editor-support-register.md) tracks configuration limits and the deferred delayed-paste case. Developer ID signing and notarization remain open.
+[Version 0.0.18](https://github.com/stevennana/mina-grammar/releases/tag/v0.0.18) ships an Apple Silicon DMG. TextEdit and Notes support direct replacement on tested plain-text surfaces. Messages and the Slack desktop composer support targeted paste on the tested surfaces. Safari defaults to Copy, with Insert available by app preference. Chrome and VS Code remain conditional. The [support register](editor-support-register.md) tracks configuration limits and the deferred delayed-paste case. Developer ID signing and notarization remain open.
 
 ## Release history
 
@@ -25,6 +25,7 @@
 | 0.0.15 | Field-based direct replacement or native paste | Installed app passed the 19-case Safari/TextEdit suite. Messages and Notes passed replacement and Undo. Fresh Chrome and Code profiles exposed different limits depending on accessibility configuration. [Support register](editor-support-register.md) |
 | 0.0.16 | Preserve questions and requests in all writing modes | With the previous Refine prompt the live model answered a question about its name. The installed Safari search-field regression returned “What is your name?” for “what is your name?” and preserved the source. |
 | 0.0.17 | Slack desktop composer discovery and inline badge placement | Slack 4.53.292 exposed the focused composer after an application role query. The packaged app placed the badge beside plain paragraph text and passed Refine, Copy, Insert and single-step Undo in an unsent draft. |
+| 0.0.18 | First-launch AI setup, authenticated model catalogs, app and menu icons, Accessibility guidance, and Open at login | Tested custom compatible endpoints, Claude model discovery, configurable environment variable names, and saving Automatic without a key. Login-item choices persisted after app relaunch. |
 
 ## Milestones and gates
 
