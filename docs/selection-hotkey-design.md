@@ -1,10 +1,10 @@
 # Edit a selection with a global shortcut
 
-**Proposed feature.** A user selects one or more paragraphs, presses a configurable shortcut, and reviews the full selection in a popup. This covers two workflows: editing several paragraphs with their shared context and getting a suggestion in an app that cannot display an inline badge. The existing inline card remains the sentence-oriented entry point.
+**Introduced in 0.0.20.** A user selects one or more paragraphs, presses a configurable shortcut, and reviews the full selection in a popup. This covers two workflows: editing several paragraphs with their shared context and getting a suggestion in an app that cannot display an inline badge. The existing inline card remains the sentence-oriented entry point.
 
 ## Capture and popup ownership
 
-Register one global key combination while Mina Grammar is running. A proposed default is Control–Option–G. Settings should allow changing or disabling it and report a registration conflict. Capture the frontmost process and window before showing or focusing the popup. Ignore key repeats. A new invocation cancels the previous session and discards its late results. A global shortcut is feasible independently of editor-specific detection. [HotKey implementation](https://github.com/soffes/HotKey)
+Register one global key combination while Mina Grammar is running. The default is Control–Option–G. Settings should allow changing or disabling it and report a registration conflict. Capture the frontmost process and window before showing or focusing the popup. Ignore key repeats. A new invocation cancels the previous session and discards its late results. A global shortcut is feasible independently of editor-specific detection. [HotKey implementation](https://github.com/soffes/HotKey)
 
 | Source | How the selection reaches the popup | Result actions |
 |---|---|---|
@@ -70,9 +70,9 @@ Keep originals and attachment payloads in session memory only. Diagnostic events
 
 The existing delayed-Paste limitation still applies to native insertion. Detached Copy avoids dispatching Paste into an unverified editor. [Editor support register](editor-support-register.md#todo)
 
-## Feature-branch implementation
+## Implementation
 
-The prototype registers Control–Option–G, Control–Option–M or Off. Swift cmark parses Markdown with source positions. Only literal prose matching the source slice is editable. Markdown syntax and unmatched ranges stay local, and raw HTML in a Markdown source conservatively protects the document. Rich clipboard HTML is parsed as a local tree, and native RTFD attachments are retained for rich Copy. The editable draft automatically includes prose on explicit submission. The app preserves captured protected spans and reparses newly edited Markdown. The preview accepts a maximum 512 KB of UTF-8 source and a 48 KB serialized projection.
+The app registers Control–Option–G, Control–Option–M or Off. Swift cmark parses Markdown with source positions. Only literal prose matching the source slice is editable. Markdown syntax and unmatched ranges stay local, and raw HTML in a Markdown source conservatively protects the document. Rich clipboard HTML is parsed as a local tree, and native RTFD attachments are retained for rich Copy. The editable draft automatically includes prose on explicit submission. The app preserves captured protected spans and reparses newly edited Markdown. The preview accepts a maximum 512 KB of UTF-8 source and a 48 KB serialized projection.
 
 The installed-app driver covers TextEdit, a native app exposing Copy without AX selection data, and an actual Chrome read-only page with an embedded image. Run `python3 scripts/selection-wire-test.py /path/to/MinaGrammar.app` with other instances closed. The loopback server observes serialized HTTP requests and rejects protected text, alt text, URL and image-data canaries. Run the optional TextEdit case with `MG_SELECTION_LIVE=1`, a configured compatible provider, and synthetic text to check real model output. Both provider encodings, partial Markdown selections, response validation and RTFD attachment bytes are covered in `SelectionDocumentTests`.
 

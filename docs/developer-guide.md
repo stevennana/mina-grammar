@@ -38,15 +38,15 @@ Pass the same value to the DMG script, which rebuilds the app.
 
 ```sh
 APP_NAME="Steven's Grammar" ./scripts/package-dmg.sh --local
-(cd .build/releases && shasum -a 256 -c "Steven's Grammar-0.0.18.dmg.sha256")
+(cd .build/releases && shasum -a 256 -c "Steven's Grammar-0.0.20.dmg.sha256")
 ```
 
 | Item | Result |
 |---|---|
 | App bundle | `.build/Steven's Grammar.app` |
 | Finder display name and settings title | `Steven's Grammar` and `Steven's Grammar Settings` |
-| Installer | `.build/releases/Steven's Grammar-0.0.18.dmg` |
-| Mounted volume | `Steven's Grammar 0.0.18` |
+| Installer | `.build/releases/Steven's Grammar-0.0.20.dmg` |
+| Mounted volume | `Steven's Grammar 0.0.20` |
 | Image contents | `Steven's Grammar.app` and an Applications shortcut |
 
 These builds share a bundle identity, preferences, and Keychain services. The diagnostic storage directory and bundle ID retain their historical internal identifiers so an upgrade can read existing records and settings. The executable is always `MinaGrammar`. Run one copy at a time and check Accessibility permission after installation. Names cannot contain slashes, colons, or control characters.
@@ -55,7 +55,7 @@ These builds share a bundle identity, preferences, and Keychain services. The di
 
 ```sh
 ./scripts/package-dmg.sh --local
-(cd .build/releases && shasum -a 256 -c MinaGrammar-0.0.18.dmg.sha256)
+(cd .build/releases && shasum -a 256 -c MinaGrammar-0.0.20.dmg.sha256)
 ```
 
 Copy the app to Applications, eject the DMG, and test the installed copy. For a custom name:
@@ -65,7 +65,7 @@ codesign --verify --strict "/Applications/Steven's Grammar.app"
 "/Applications/Steven's Grammar.app/Contents/MacOS/MinaGrammar" --accessibility-status
 ```
 
-Ad hoc signing requires no paid membership. The published 0.0.18 asset uses this ad hoc build path. For a Developer ID signed and notarized distribution, configure a Developer ID Application signing identity in `SIGN_IDENTITY` and a notarytool Keychain profile in `NOTARY_PROFILE`, then run `./scripts/package-dmg.sh` without `--local`. [VERSION](../VERSION) sets the release version. `BUILD_NUMBER` defaults to 1.
+Ad hoc signing requires no paid membership. The published 0.0.20 asset uses this ad hoc build path. For a Developer ID signed and notarized distribution, configure a Developer ID Application signing identity in `SIGN_IDENTITY` and a notarytool Keychain profile in `NOTARY_PROFILE`, then run `./scripts/package-dmg.sh` without `--local`. [VERSION](../VERSION) sets the release version. `BUILD_NUMBER` defaults to 1.
 
 ## System instructions and style profiles
 
@@ -121,18 +121,18 @@ E2E tests check Safari suggestions and copy, secure/excluded fields, delayed res
 
 [Architecture](development-design.md) · [Agent instructions](../agent.md) · [README](../README.md)
 
-## Selection shortcut fixtures (feature branch)
+## Selection shortcut fixtures
 
 The selection build uses SwiftPM’s pinned Swift cmark dependency. The packaging script includes its license with the app. Quit other Mina Grammar instances so the test bundle can register Control–Option–G. Run the following from the repository root with the app and driver allowed in macOS Accessibility.
 
 ```sh
-python3 scripts/selection-wire-test.py "/path/to/Mina Grammar Selection Preview.app"
+python3 scripts/selection-wire-test.py /Applications/MinaGrammar.app
 ```
 
 This launches TextEdit, a disposable copy-only host and an isolated Chrome profile. Each case sends synthetic prose to a loopback HTTP server that checks the transmitted JSON. The tests compare restored Markdown, HTML and native attachment data. For live testing, launch the compiled driver from a shell exporting `LLM_BASE`, `MODEL` and `TOKEN`:
 
 ```sh
-MG_SELECTION_LIVE=1 .build/editor-e2e/driver "/path/to/Mina Grammar Selection Preview.app" scripts/editor-e2e/fixture.html --selection-textedit
+MG_SELECTION_LIVE=1 .build/editor-e2e/driver /Applications/MinaGrammar.app scripts/editor-e2e/fixture.html --selection-textedit
 ```
 
 [Feature design and local evidence](selection-hotkey-design.md#local-verification-on-macos-1561)
@@ -161,4 +161,4 @@ Use `--paste` for an unregistered editor that reports selected text as non-setta
 
 Use `--chrome-default` and `--vscode-default` for the same isolated fixtures without accessibility flags. A missing readable body is reported as a failed prerequisite. The driver uses a disposable profile and leaves ordinary user profiles intact.
 
-In 0.0.19, `--chrome-default` verifies targeted textarea replacement and Undo, Refine and Copy in a single-line HTML input, and suppression in the address bar. The opt-in `--chrome-translate` opens Google Translate in a disposable Chrome profile with default accessibility settings. It submits the prefilled synthetic question to the configured AI provider and checks Insert and Undo in the source field.
+In 0.0.20, `--chrome-default` verifies targeted textarea replacement and Undo, Refine and Copy in a single-line HTML input, and suppression in the address bar. The opt-in `--chrome-translate` opens Google Translate in a disposable Chrome profile with default accessibility settings. It submits the prefilled synthetic question to the configured AI provider and checks Insert and Undo in the source field.

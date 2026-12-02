@@ -2,12 +2,12 @@
 
 ## Install and try your first suggestion
 
-1. Download the Apple Silicon DMG from the [0.0.18 release](https://github.com/stevennana/mina-grammar/releases/tag/v0.0.18). Open the DMG and drag the app to the **Applications** shortcut. Eject the image and launch the copy in Applications. To build the image yourself, follow the [developer guide](developer-guide.md).
+1. Download the Apple Silicon DMG from the [0.0.20 release](https://github.com/stevennana/mina-grammar/releases/tag/v0.0.20). Open the DMG and drag the app to the **Applications** shortcut. Eject the image and launch the copy in Applications. To build the image yourself, follow the [developer guide](developer-guide.md).
 2. On first launch, select an AI connection and click **Save**. Choose **Automatic** to continue without entering credentials. Reopen **AI Connection** from the pencil menu → **Settings**.
 3. For inline suggestions, follow the [Accessibility setup steps](#enable-accessibility). Manage per-app behavior in the App permissions table under **Settings → Editor**.
 4. In a TextEdit plain-text document, select `She have sent the report.` and click its inline badge. Choose **Correct** to request a correction from your provider.
 
-Custom builds use the name chosen at build time. The 0.0.18 download uses ad hoc signing. Gatekeeper may restrict a copy downloaded from the internet.
+Custom builds use the name chosen at build time. The 0.0.20 download uses ad hoc signing. Gatekeeper may restrict a copy downloaded from the internet.
 
 In the Slack desktop composer, select an English sentence to refine it. For a plain paragraph, look just below the end of the text. The button can appear at the input field’s edge when Slack does not expose usable text bounds.
 
@@ -23,7 +23,7 @@ If the installed app still shows **Required** after an update, quit it and check
 
 [Apple’s Accessibility permission guide](https://support.apple.com/guide/mac-help/mh43185/mac)
 
-In 0.0.19, click inside a Chrome webpage’s text field and select the sentence to refine. This includes the Google Translate source field. Chrome starts in Copy mode. Choose **Settings → Editor → Chrome → Insert** and save to replace the selection directly. The Chrome address bar is excluded.
+In 0.0.20, click inside a Chrome webpage’s text field and select the sentence to refine. This includes the Google Translate source field. Chrome starts in Copy mode. Choose **Settings → Editor → Chrome → Insert** and save to replace the selection directly. The Chrome address bar is excluded.
 
 ## Start at login
 
@@ -97,7 +97,7 @@ For an error, follow **Connection settings** or **Retry** in the card. To share 
 
 [Supported inputs and known limits](editor-support-register.md) · [Project home](../README.md)
 
-## Edit a selection with a shortcut (feature preview)
+## Edit a selection with a shortcut
 
 For a multiline selection, the inline button appears below the right end of the last selected line. If the editor provides only the field bounds, the fallback is the lower-right edge of the visible field.
 
