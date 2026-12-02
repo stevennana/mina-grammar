@@ -36,7 +36,11 @@ On its first normal launch, the installed app registers to open when you sign in
 | Claude environment variables | Set the variable names for your key, base URL, and model. Launch the executable from a process that exports them. |
 | Automatic | Save without credentials. At request time the app tries standard Claude environment variables first, then the OpenAI-compatible LLM_BASE, TOKEN and MODEL variables. With neither configured, open AI Connection to choose a provider. |
 
-For OpenRouter, use `https://openrouter.ai/api/v1`. Keys entered in Settings are stored in macOS Keychain. Leave the key field blank to retain an existing key for that connection. Compatible-server keys are scoped to the endpoint. Save the key in Settings for Finder launches, which may not inherit shell variables.
+For OpenRouter, use `https://openrouter.ai/api/v1`. Keys entered in Settings are stored in macOS Keychain. Leave the key field blank to retain an existing key for that connection. Compatible-server keys are scoped to the endpoint. For Finder and login launches, choose **Claude API** or **OpenAI-compatible API** and save the key in Settings. Variables exported in `.zshrc` are available to a process started from that shell and may be absent when macOS launches the app at login.
+
+For a company Claude gateway, choose **Claude environment variables**. Enter variable *names* such as `WORK_CLAUDE_KEY`, `WORK_CLAUDE_BASE`, and `WORK_CLAUDE_MODEL` in the three fields. Export their values in your shell, then launch the installed executable from that shell. Supply values for all three custom names. **Automatic** uses the standard variable names.
+
+If **Load models…** fails, check the base URL and key first. If your compatible server accepts chat requests but has no model catalog, type the model ID supplied by its administrator and click **Save**.
 
 ## App permissions
 

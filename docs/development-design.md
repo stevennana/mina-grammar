@@ -43,6 +43,8 @@ Application    → Domain
 
 **SuggestionProvider.** Accept a resolved request and return English replacement text asynchronously. The provider receives the source and system instruction. App IDs, coordinates, document locations, and unrelated profiles stay local. Company Claude access is one supported configuration. Local analysis determines language and optional error range. Clipboard writing is an explicit user operation and can use an in-memory substitute in tests.
 
+**Connection setup.** MinaGrammarApp opens AI Connection when there is no recognized saved provider and resolves the saved choice when a suggestion is requested. Presentation owns the settings draft and model picker. AIIntegration authenticates catalog and editing requests using each provider’s API. MacIntegration stores entered keys in Keychain and manages the macOS login item. The examples provider supplies deterministic responses for test launches.
+
 A provider response field change belongs in that provider and its contract tests. A TextEdit range-write change belongs in the TextEdit adapter. A panel layout change belongs in Presentation. Introducing a new writing mode intentionally touches the mode, routing, UI, and instruction. See [style profiles](writing-style-profiles.md) and the [editor support register](editor-support-register.md).
 
 ## Execution and consistency

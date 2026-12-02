@@ -10,10 +10,10 @@ xcrun --show-sdk-path
 git clone https://github.com/stevennana/mina-grammar.git
 cd mina-grammar
 ./scripts/build-app.sh
-.build/MinaGrammar.app/Contents/MacOS/MinaGrammar
+.build/MinaGrammar.app/Contents/MacOS/MinaGrammar --dev-mode
 ```
 
-The script packages the release executable in a menu bar app and verifies its signature. The default file name is `MinaGrammar.app`, and its display name is **Mina Grammar**. Launch with `--settings` to open Settings or `--dev-mode --compose` to open the manual composer. Quit the running instance before testing another build.
+The script packages the release executable in a menu bar app and verifies its signature. The default file name is `MinaGrammar.app`, and its display name is **Mina Grammar**. Launch with `--settings` to open Settings or `--dev-mode --compose` to open the manual composer. Quit the running instance before testing another build. Developer mode skips default login-item registration. To test normal first launch, install the app in Applications and launch that copy. In a fresh user account, verify that **AI Connection** is selected, **Automatic → Save** completes setup without credentials, and the next launch remembers the choice.
 
 ## Developer menu
 
@@ -69,7 +69,9 @@ Ad hoc signing requires no paid membership. The published 0.0.18 asset uses this
 
 ## Providers and tests
 
-- Anthropic accepts `ANTHROPIC_API_KEY`, `ANTHROPIC_BASE_URL`, and optional `ANTHROPIC_MODEL`. The default base is `https://api.anthropic.com`.
+- **Automatic** checks the standard Claude key first, then the compatible-server variables `LLM_BASE`, `TOKEN`, and `MODEL` when the Claude key is absent. A provider request requires a configured connection.
+- **Claude environment variables** reads the three names saved in Settings. With the standard names, only `ANTHROPIC_API_KEY` is required. The base defaults to `https://api.anthropic.com` and the client supplies a default model. With custom base or model names, export their values as well.
+- **Claude API** loads its catalog from `https://api.anthropic.com/v1/models` using the entered or saved key. The client follows pagination. The live Claude test also checks catalog access when configured for the official endpoint.
 - Select OpenAI-compatible API in Settings. `LLM_BASE` and `MODEL` provide initial values. `TOKEN` can authenticate requests to the matching endpoint. Run the executable from the exporting shell to test this path.
 - To exercise recovery without an account, launch with `--dev-mode -provider examples -exampleFailFirst YES`. Select `I just wanted to ask if you could share the draft.` in TextEdit, choose Refine, and retry after the first failure.
 
