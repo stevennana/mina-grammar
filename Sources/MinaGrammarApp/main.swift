@@ -40,12 +40,18 @@ import AIIntegration
     var lastRect: CGRect?
     var modal = false
     var paused = false
+    let loginItem = LoginItem()
     let policyStore = LocalAppPolicies()
     lazy var appPolicy = policyStore.load()
     lazy var discovered = policyStore.discoveredApps()
     var excluded: Set<String> { appPolicy.excluded }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        if Bundle.main.bundleURL.pathExtension == "app", !developerMode, !PopupTiming.enabled,
+           !CommandLine.arguments.contains("--editor-e2e") {
+            do { try loginItem.applyFirstLaunchDefault() }
+            catch { diagnostics.record(DiagnosticEvent(.settings, code: .settings, osCode: (error as NSError).code)) }
+        }
         let lastPID = Int32(truncatingIfNeeded: defaults.integer(forKey: "diagnosticSessionPID"))
         let activePrevious = lastPID > 0 && NSRunningApplication(processIdentifier: lastPID)?.bundleIdentifier == Bundle.main.bundleIdentifier
         let interrupted = defaults.bool(forKey: "diagnosticSessionOpen") && !activePrevious
@@ -433,7 +439,7 @@ import AIIntegration
         window.title = displayName + " Settings"
         window.isReleasedWhenClosed = false
         var names: [String: String] = [:]
-        window.contentView = NSHostingView(rootView: SettingsView(initial: initial, discovered: discovered, diagnostics: diagnostics, export: exportDiagnostics, chooseApp: AppSelection.choose, appName: { id in
+        window.contentView = NSHostingView(rootView: SettingsView(initial: initial, loginStatus: { self.loginItem.status }, openLoginItems: loginItem.openSystemSettings, discovered: discovered, diagnostics: diagnostics, export: exportDiagnostics, chooseApp: AppSelection.choose, appName: { id in
             if let cached = names[id] { return cached }
             let name = AppSelection.name(id)
             names[id] = name
@@ -506,6 +512,13 @@ import AIIntegration
             if openAI { defaults.set(url, forKey: "openAIBaseURL") }
         }
         do { try styles.save(draft.styles) } catch { diagnostics.record(DiagnosticEvent(.settings, code: .settings)); return "Could not save style settings." }
+        if let enabled = draft.loginItemChange {
+            do { try loginItem.setEnabled(enabled) }
+            catch {
+                diagnostics.record(DiagnosticEvent(.settings, code: .settings, osCode: (error as NSError).code))
+                return "Could not update Open at login. Check Login Items in System Settings."
+            }
+        }
         defaults.set(draft.mode.rawValue, forKey: "provider")
         appPolicy = draft.policy
         policyStore.save(appPolicy)

@@ -20,6 +20,7 @@ public struct ConnectionPreferences {
     public var baseURL: String
     public var openAIModel: String
     public var claudeModel: String
+    public var loginItemChange: Bool?
     public var styles = StylePreferences()
     public var addedAppIDs: Set<String> = []
     public var policy: AppActionPolicy
@@ -38,6 +39,9 @@ public struct SettingsView: View {
     @State private var lookup: UUID?
     @State private var pickingModel = false
     @State private var search = ""
+    @State private var loginStatus: LoginItemStatus
+    private let currentLoginStatus: () -> LoginItemStatus
+    private let openLoginItems: () -> Void
     private let discovered: DiscoveredApps
     private let diagnostics: Diagnostics
     private let export: (DiagnosticScope) -> Void
@@ -47,10 +51,13 @@ public struct SettingsView: View {
     private let permission: (Bool) -> Bool
     private let save: (ConnectionPreferences, String) -> String?
     private let close: () -> Void
-    public init(initial: ConnectionPreferences, discovered: DiscoveredApps, diagnostics: Diagnostics, export: @escaping (DiagnosticScope) -> Void, chooseApp: @escaping () -> String?, appName: @escaping (String) -> String, permission: @escaping (Bool) -> Bool,
+    public init(initial: ConnectionPreferences, loginStatus: @escaping () -> LoginItemStatus, openLoginItems: @escaping () -> Void, discovered: DiscoveredApps, diagnostics: Diagnostics, export: @escaping (DiagnosticScope) -> Void, chooseApp: @escaping () -> String?, appName: @escaping (String) -> String, permission: @escaping (Bool) -> Bool,
                 models: @escaping (String, String) async throws -> [String],
                 save: @escaping (ConnectionPreferences, String) -> String?, close: @escaping () -> Void) {
         _draft = State(initialValue: initial)
+        _loginStatus = State(initialValue: loginStatus())
+        self.currentLoginStatus = loginStatus
+        self.openLoginItems = openLoginItems
         _trusted = State(initialValue: permission(false))
         self.discovered = discovered
         self.diagnostics = diagnostics
@@ -63,6 +70,18 @@ public struct SettingsView: View {
     public var body: some View {
         VStack(alignment: .leading) {
             TabView {
+                Form {
+                    Toggle("Open at login", isOn: Binding(
+                        get: { draft.loginItemChange ?? loginStatus.registered },
+                        set: { draft.loginItemChange = $0 == loginStatus.registered ? nil : $0 }
+                    )).accessibilityLabel("Open at login").disabled(loginStatus == .unavailable)
+                    if loginStatus == .needsApproval {
+                        Text("Allow this app in macOS Login Items to start it at login.")
+                        Button("Open Login Items", action: openLoginItems)
+                    } else if loginStatus == .unavailable {
+                        Text("macOS could not find this login item. Open the installed app and try again.")
+                    }
+                }.formStyle(.grouped).tabItem { Label("General", systemImage: "gearshape") }
                 Form {
                     Picker("Connection", selection: $draft.mode) {
                         ForEach(ConnectionPreferences.Mode.allCases, id: \.self) { Text($0.title).tag($0) }
@@ -144,7 +163,10 @@ public struct SettingsView: View {
         .onChange(of: apiKey) { _ in clearCatalog() }
         .onChange(of: draft.mode) { _ in clearCatalog() }
         .frame(minWidth: 490, minHeight: 340)
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in trusted = permission(false) }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            trusted = permission(false)
+            loginStatus = currentLoginStatus()
+        }
     }
 
     private func clearCatalog() {

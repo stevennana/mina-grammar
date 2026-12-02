@@ -11,6 +11,10 @@ Custom builds use the name chosen at build time. The 0.0.17 download uses ad hoc
 
 In the Slack desktop composer, select an English sentence to refine it. For a plain paragraph, look just below the end of the text. The button can appear at the input field’s edge when Slack does not expose usable text bounds.
 
+## Start at login
+
+On its first normal launch, the installed app registers to open when you sign in to your Mac. To change this, open **Aa → Settings → General**, change **Open at login**, and click **Save**. If approval is pending, select **Open Login Items** and allow the app in macOS System Settings. Later launches respect changes made in either location.
+
 ## Connect an AI provider
 
 | Connection | Configuration |
