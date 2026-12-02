@@ -65,7 +65,31 @@ Use one of the three option buttons for each app, then **Save**. **Cancel** disc
 
 ## Writing styles and diagnostics
 
-In **Settings → Style**, edit a profile's name and instruction and select the overall default. For example, use Customer support as the default and Business email for one app. Save your changes and check the style name on the next card.
+### Edit a writing style
+
+In **Settings → Style → Edit profiles**, choose the profile you want to edit. **Name** is the label you see in Settings and on suggestion cards. **AI instruction** is where you describe how the English should sound, for example “Use short, friendly sentences and natural contractions.” **Original** uses the built-in rules with no added tone. To customize it, choose **Duplicate** and edit the copy.
+
+**Preview the system instruction** shows the built-in editing rules together with the mode and profile you are previewing. This preview is read-only. Choosing **Friend** here lets you inspect its instructions. To use it when writing, assign it under **Style preferences** and click **Save**.
+
+### Choose which style an app uses
+
+**An app uses its saved override first. Every app without an override uses Default style.** To use a polite tone in most apps and a casual tone in Slack:
+
+1. Under **Style preferences**, set **Default style** to **Customer support**.
+2. Click **Add app override…**, choose Slack, then select **Friend** in the Slack row.
+3. Click **Save**. Open a new suggestion in Slack and look for **Style · Friend** on the card. To make Slack follow your default again, select **Use default** in its row and save.
+
+Suppose you write **“Can you send me the invoice?”** in both TextEdit and Slack. With the settings above, here are example suggestions:
+
+| Where you write | Style used | Example suggestion |
+|---|---|---|
+| TextEdit · Refine | Customer support (default) | Could you please send me the invoice? |
+| Slack · Refine | Friend (Slack override) | Can you send the invoice my way? |
+| TextEdit · Correct | Customer support (default) | Can you send me the invoice? |
+
+**Refine** can change the phrasing while keeping your request for an invoice. **Correct** keeps this sentence as written because its grammar is already correct.
+
+### Diagnostics
 
 For an error, follow **Connection settings** or **Retry** in the card. To share diagnostic details, choose **Details… → Export this incident…**. After closing the card you can still use **Settings → Diagnostics** to export a single operation, the last 24 hours, or all retained events. The local limit is seven days and 3 MiB. Exports contain versions, times, error codes, and attempt/recovery information. Source text, suggestions, instructions, keys, server addresses, and document paths are excluded. Choose whether and where to share the saved file.
 
