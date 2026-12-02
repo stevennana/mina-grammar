@@ -67,6 +67,30 @@ codesign --verify --strict "/Applications/Steven's Grammar.app"
 
 Ad hoc signing requires no paid membership. The published 0.0.18 asset uses this ad hoc build path. For a Developer ID signed and notarized distribution, configure a Developer ID Application signing identity in `SIGN_IDENTITY` and a notarytool Keychain profile in `NOTARY_PROFILE`, then run `./scripts/package-dmg.sh` without `--local`. [VERSION](../VERSION) sets the release version. `BUILD_NUMBER` defaults to 1.
 
+## System instructions and style profiles
+
+**Settings → Style → Preview the system instruction** shows the complete, read-only system instruction for the profile being edited and the mode selected in the preview. The preview uses the current draft. Saving a profile makes its edits available to future requests. Choosing a profile to preview does not change the default style or any app assignment.
+
+| Part of the system instruction | Scope and source |
+|---|---|
+| Common editing rules | Built into the app for every mode, profile, editor and AI provider. Preserve the speaker, addressee, facts and intent. Keep questions as questions and requests as requests. Return only the replacement text. Developers change these rules in `SuggestionRequest`. |
+| Mode instruction | Translate asks for natural professional English. Correct asks for minimal grammar and spelling fixes. Refine asks for clarity and concision. |
+| Profile instruction | The **Name** identifies the profile in Settings. Its editable **AI instruction** supplies the wording and tone. **Original** adds no tone instruction. In Correct mode, the prompt explicitly asks the model to leave grammatical English unchanged even when a custom style is selected. |
+
+At request time, resolve one profile using the originating editor’s saved app override, then the default style, then **Original** as the fallback. Build one system instruction from the common rules, the active mode and that profile. Send the editor text separately as the user message labeled `Source text to edit:`. Both the preview and the provider adapters use the same request builder. [Request builder](../Sources/Application/SuggestionRequest.swift) · [Profile resolution](../Sources/Domain/StylePreferences.swift)
+
+### Example: one request, different tones
+
+Suppose **Customer support** is the default and Slack has a **Friend** override. Both editors contain `Can you send me the invoice?`. The following outputs illustrate the intended behavior.
+
+| Editor and mode | Effective profile | Example replacement |
+|---|---|---|
+| TextEdit · Refine | Customer support (default) | Could you please send me the invoice? |
+| Slack · Refine | Friend (app override) | Can you send the invoice my way? |
+| TextEdit · Correct | Customer support (default) | Can you send me the invoice? |
+
+All three outputs keep the author asking the recipient for an invoice. A reply such as “I’ll send it today” reverses those roles and invents a promise. Treat it as a regression regardless of the selected style. To check the Slack example in Settings, preview **Friend** with **Refine**. To reproduce it in the editor, save **Friend** as Slack’s override. [Style workflow and acceptance tests](writing-style-profiles.md)
+
 ## Providers and tests
 
 - **Automatic** checks the standard Claude key first, then the compatible-server variables `LLM_BASE`, `TOKEN`, and `MODEL` when the Claude key is absent. A provider request requires a configured connection.
