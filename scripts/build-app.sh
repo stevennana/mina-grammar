@@ -12,7 +12,8 @@ bin=$(swift build -c release --show-bin-path)
 work=$(mktemp -d .build/bundle.XXXXXX)
 trap 'rm -rf "$work"' EXIT
 stage="$work/$bundle_stem.app"
-mkdir -p "$stage/Contents/MacOS"
+mkdir -p "$stage/Contents/MacOS" "$stage/Contents/Resources"
+cp Resources/MinaGrammar.icns "$stage/Contents/Resources/"
 cp "$bin/MinaGrammar" "$stage/Contents/MacOS/MinaGrammar"
 cat > "$stage/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
@@ -22,6 +23,7 @@ cat > "$stage/Contents/Info.plist" <<PLIST
   <key>CFBundleIdentifier</key><string>com.stevennana.LightGrammar</string>
   <key>CFBundleDevelopmentRegion</key><string>en</string>
   <key>CFBundleName</key><string>Mina Grammar</string>
+  <key>CFBundleIconFile</key><string>MinaGrammar.icns</string>
   <key>CFBundleExecutable</key><string>MinaGrammar</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>$version</string>

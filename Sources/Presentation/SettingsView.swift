@@ -5,14 +5,13 @@ import SwiftUI
 
 public struct ConnectionPreferences {
     public enum Mode: String, CaseIterable {
-        case automatic, openai, keychain, environment, examples
+        case automatic, openai, keychain, environment
         var title: String {
             switch self {
-            case .automatic: return "Automatic (environment or examples)"
+            case .automatic: return "Automatic"
             case .openai: return "OpenAI-compatible API"
             case .keychain: return "Claude API"
             case .environment: return "Claude environment variables"
-            case .examples: return "Local examples"
             }
         }
     }
@@ -20,6 +19,9 @@ public struct ConnectionPreferences {
     public var baseURL: String
     public var openAIModel: String
     public var claudeModel: String
+    public var keyVariable = "ANTHROPIC_API_KEY"
+    public var baseVariable = "ANTHROPIC_BASE_URL"
+    public var modelVariable = "ANTHROPIC_MODEL"
     public var loginItemChange: Bool?
     public var styles = StylePreferences()
     public var addedAppIDs: Set<String> = []
@@ -31,6 +33,8 @@ public struct ConnectionPreferences {
 }
 
 public struct SettingsView: View {
+    private enum Tab { case general, connection, style, editor, diagnostics }
+    @State private var tab: Tab
     @State private var draft: ConnectionPreferences
     @State private var apiKey = ""
     @State private var error: String?
@@ -45,7 +49,7 @@ public struct SettingsView: View {
     private let discovered: DiscoveredApps
     private let diagnostics: Diagnostics
     private let export: (DiagnosticScope) -> Void
-    private let models: (String, String) async throws -> [String]
+    private let models: (ConnectionPreferences.Mode, String, String) async throws -> [String]
     private let chooseApp: () -> String?
     private let appName: (String) -> String
     private let displayName: String
@@ -53,9 +57,10 @@ public struct SettingsView: View {
     private let permission: () -> Bool
     private let save: (ConnectionPreferences, String) -> String?
     private let close: () -> Void
-    public init(initial: ConnectionPreferences, displayName: String, loginStatus: @escaping () -> LoginItemStatus, openLoginItems: @escaping () -> Void, discovered: DiscoveredApps, diagnostics: Diagnostics, export: @escaping (DiagnosticScope) -> Void, chooseApp: @escaping () -> String?, appName: @escaping (String) -> String, permission: @escaping () -> Bool, openAccessibility: @escaping () -> Void,
-                models: @escaping (String, String) async throws -> [String],
+    public init(initial: ConnectionPreferences, setupConnection: Bool, displayName: String, loginStatus: @escaping () -> LoginItemStatus, openLoginItems: @escaping () -> Void, discovered: DiscoveredApps, diagnostics: Diagnostics, export: @escaping (DiagnosticScope) -> Void, chooseApp: @escaping () -> String?, appName: @escaping (String) -> String, permission: @escaping () -> Bool, openAccessibility: @escaping () -> Void,
+                models: @escaping (ConnectionPreferences.Mode, String, String) async throws -> [String],
                 save: @escaping (ConnectionPreferences, String) -> String?, close: @escaping () -> Void) {
+        _tab = State(initialValue: setupConnection ? .connection : .general)
         _draft = State(initialValue: initial)
         _loginStatus = State(initialValue: loginStatus())
         self.currentLoginStatus = loginStatus
@@ -83,7 +88,7 @@ public struct SettingsView: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .padding([.horizontal, .top])
             }
-            TabView {
+            TabView(selection: $tab) {
                 Form {
                     Toggle("Open at login", isOn: Binding(
                         get: { draft.loginItemChange ?? loginStatus.registered },
@@ -95,24 +100,32 @@ public struct SettingsView: View {
                     } else if loginStatus == .unavailable {
                         Text("macOS could not find this login item. Open the installed app and try again.")
                     }
-                }.formStyle(.grouped).tabItem { Label("General", systemImage: "gearshape") }
+                }.formStyle(.grouped).tabItem { Label("General", systemImage: "gearshape") }.tag(Tab.general)
                 Form {
                     Picker("Connection", selection: $draft.mode) {
                         ForEach(ConnectionPreferences.Mode.allCases, id: \.self) { Text($0.title).tag($0) }
                     }
                     .onChange(of: draft.mode) { _ in apiKey = ""; error = nil }
-                    if draft.mode == .openai {
-                        TextField("Base URL", text: $draft.baseURL, prompt: Text("https://api.openai.com/v1"))
+                    if draft.mode == .openai || draft.mode == .keychain {
+                        if draft.mode == .openai {
+                            TextField("Base URL", text: $draft.baseURL, prompt: Text("https://your-server.example/v1"))
+                        } else {
+                            LabeledContent("Base URL", value: "https://api.anthropic.com")
+                        }
+                        SecureField("API key", text: $apiKey, prompt: Text("Enter a key or keep the saved key"))
                         HStack {
-                            TextField("Model ID", text: $draft.openAIModel)
-                            Button(lookup == nil ? "Models…" : "Loading…") {
+                            TextField("Model ID", text: draft.mode == .openai ? $draft.openAIModel : $draft.claudeModel)
+                            Button(lookup == nil ? "Load models…" : "Loading…") {
                                 if catalog.isEmpty { lookup = UUID() } else { pickingModel = true }
                             }.disabled(lookup != nil)
                             .popover(isPresented: $pickingModel) {
                                 VStack {
                                     TextField("Search models", text: $search)
                                     List(catalog.filter { search.isEmpty || $0.localizedCaseInsensitiveContains(search) }, id: \.self) { id in
-                                        Button(id) { draft.openAIModel = id; pickingModel = false }
+                                        Button(id) {
+                                            if draft.mode == .openai { draft.openAIModel = id } else { draft.claudeModel = id }
+                                            pickingModel = false
+                                        }
                                             .buttonStyle(.plain)
                                     }
                                     HStack {
@@ -123,16 +136,16 @@ public struct SettingsView: View {
                                 }.padding().frame(width: 360, height: 320)
                             }
                         }
-                    } else if draft.mode == .keychain {
-                        TextField("Model ID", text: $draft.claudeModel)
+                    } else if draft.mode == .environment {
+                        Text("Enter the names of the variables exported to the app process.")
+                        TextField("API key variable", text: $draft.keyVariable)
+                        TextField("Base URL variable", text: $draft.baseVariable)
+                        TextField("Model variable", text: $draft.modelVariable)
+                    } else {
+                        Text("Continue without a key. Requests use the standard Claude environment first, then LLM_BASE, TOKEN and MODEL when available.")
                     }
-                    if draft.mode == .openai || draft.mode == .keychain {
-                        SecureField("API key", text: $apiKey, prompt: Text(draft.mode == .openai ? "Use saved key or TOKEN for this endpoint" : "Leave blank to keep the saved key"))
-                    } else if draft.mode != .examples {
-                        Text("Launch from a terminal to use ANTHROPIC_API_KEY and ANTHROPIC_BASE_URL.").foregroundStyle(.secondary)
-                    }
-                }.formStyle(.grouped).tabItem { Label("AI Connection", systemImage: "network") }
-                StyleSettings(styles: $draft.styles, chooseApp: chooseApp, appName: appName).tabItem { Label("Style", systemImage: "text.quote") }
+                }.formStyle(.grouped).tabItem { Label("AI Connection", systemImage: "network") }.tag(Tab.connection)
+                StyleSettings(styles: $draft.styles, chooseApp: chooseApp, appName: appName).tabItem { Label("Style", systemImage: "text.quote") }.tag(Tab.style)
                 Form {
                     HStack {
                         Text("Accessibility")
@@ -140,8 +153,8 @@ public struct SettingsView: View {
                         Text(trusted ? "Allowed" : "Required").foregroundStyle(.secondary)
                     }
                     EditorPolicyTable(policy: $draft.policy, addedAppIDs: $draft.addedAppIDs, discovered: discovered, chooseApp: chooseApp, appName: appName)
-                }.formStyle(.grouped).tabItem { Label("Editor", systemImage: "text.cursor") }
-                DiagnosticsView(diagnostics: diagnostics, export: export).tabItem { Label("Diagnostics", systemImage: "stethoscope") }
+                }.formStyle(.grouped).tabItem { Label("Editor", systemImage: "text.cursor") }.tag(Tab.editor)
+                DiagnosticsView(diagnostics: diagnostics, export: export).tabItem { Label("Diagnostics", systemImage: "stethoscope") }.tag(Tab.diagnostics)
             }
             if let error { Text(error).foregroundStyle(.red).padding(.horizontal) }
             HStack {
@@ -159,7 +172,7 @@ public struct SettingsView: View {
         .task(id: lookup) {
             guard let ticket = lookup else { return }
             do {
-                let ids = try await models(draft.baseURL.trimmingCharacters(in: .whitespacesAndNewlines),
+                let ids = try await models(draft.mode, draft.baseURL.trimmingCharacters(in: .whitespacesAndNewlines),
                                            apiKey.trimmingCharacters(in: .whitespacesAndNewlines))
                 guard !Task.isCancelled, lookup == ticket else { return }
                 catalog = ids
@@ -172,7 +185,7 @@ public struct SettingsView: View {
             }
             lookup = nil
         }
-        .onChange(of: draft.baseURL) { _ in clearCatalog() }
+        .onChange(of: draft.baseURL) { _ in apiKey = ""; draft.openAIModel = ""; clearCatalog() }
         .onChange(of: apiKey) { _ in clearCatalog() }
         .onChange(of: draft.mode) { _ in clearCatalog() }
         .frame(minWidth: 490, minHeight: 340)

@@ -41,6 +41,11 @@ func preservesParagraphBoundary(separator: String) throws {
 
 @Test(.enabled(if: ProcessInfo.processInfo.environment["LIGHT_GRAMMAR_LIVE_TEST"] == "1"))
 func liveProvider() async throws {
+    let env = ProcessInfo.processInfo.environment
+    if (env["ANTHROPIC_BASE_URL"] ?? "https://api.anthropic.com").trimmingCharacters(in: CharacterSet(charactersIn: "/")) == "https://api.anthropic.com",
+       let key = env["ANTHROPIC_API_KEY"] {
+        #expect(try await !Claude.models(key: key).isEmpty)
+    }
     let provider = try #require(try Claude.fromEnvironment())
     let corrected = try await provider.suggest("She have sent the report.", mode: .correct)
     #expect(corrected.trimmingCharacters(in: .whitespacesAndNewlines) == "She has sent the report.")

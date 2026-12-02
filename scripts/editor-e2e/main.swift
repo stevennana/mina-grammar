@@ -218,8 +218,8 @@ func run() throws {
     }
     if live {
         let configured = UserDefaults(suiteName: "com.stevennana.LightGrammar")?.string(forKey: "provider") ?? "automatic"
-        let mode = configured == "automatic" ? "environment" : configured
-        try expect(["environment", "keychain", "openai"].contains(mode), "Select a live provider in Settings before --live")
+        let mode = configured
+        try expect(["automatic", "environment", "keychain", "openai"].contains(mode), "Select a live provider in Settings before --live")
         let app = try InstalledApp(bundle: bundle, directory: dir, arguments: ["-provider", mode], examples: false)
         defer { app.stop() }
         let w = try safari("plain", html: html, directory: dir)

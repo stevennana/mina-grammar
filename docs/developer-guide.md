@@ -23,7 +23,7 @@ Quit the running instance, then launch the executable with the per-launch flag:
 .build/MinaGrammar.app/Contents/MacOS/MinaGrammar --dev-mode
 ```
 
-**Aa → Check current sentence** manually probes the focused editor and opens a suggestion. If capture is unavailable, it reports the problem. **Compose…** opens the separate **Text to check** test window. Both commands require developer mode. The next ordinary launch restores the standard menu.
+**Pencil menu → Check current sentence** manually probes the focused editor and opens a suggestion. If capture is unavailable, it reports the problem. **Compose…** opens the separate **Text to check** test window. Both commands require developer mode. The next ordinary launch restores the standard menu.
 
 ## Customize the app name
 
@@ -71,7 +71,7 @@ Ad hoc signing requires no paid membership. The published 0.0.17 asset uses this
 
 - Anthropic accepts `ANTHROPIC_API_KEY`, `ANTHROPIC_BASE_URL`, and optional `ANTHROPIC_MODEL`. The default base is `https://api.anthropic.com`.
 - Select OpenAI-compatible API in Settings. `LLM_BASE` and `MODEL` provide initial values. `TOKEN` can authenticate requests to the matching endpoint. Run the executable from the exporting shell to test this path.
-- To exercise recovery without an account, launch with `-provider examples -exampleFailFirst YES`. Select `I just wanted to ask if you could share the draft.` in TextEdit, choose Refine, and retry after the first failure.
+- To exercise recovery without an account, launch with `--dev-mode -provider examples -exampleFailFirst YES`. Select `I just wanted to ask if you could share the draft.` in TextEdit, choose Refine, and retry after the first failure.
 
 ```sh
 swift test --disable-xctest

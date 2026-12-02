@@ -49,10 +49,40 @@ public struct Claude: SuggestionProvider {
         endpoint = url.appendingPathComponent("v1/messages")
     }
 
-    public static func fromEnvironment(_ environment: [String: String] = ProcessInfo.processInfo.environment) throws -> Claude? {
-        guard let key = environment["ANTHROPIC_API_KEY"], !key.isEmpty else { return nil }
-        return try Claude(model: environment["ANTHROPIC_MODEL"] ?? "claude-haiku-4-5-20251001", key: key,
-                          baseURL: environment["ANTHROPIC_BASE_URL"] ?? "https://api.anthropic.com")
+    public static func models(key: String, configuration: URLSessionConfiguration = .ephemeral) async throws -> [String] {
+        guard !key.isEmpty, key.rangeOfCharacter(from: .newlines) == nil else { throw SuggestionFailure.configuration }
+        struct Page: Decodable {
+            struct Model: Decodable { let id: String }
+            let data: [Model]
+            let has_more: Bool
+            let last_id: String?
+        }
+        var url = URLComponents(string: "https://api.anthropic.com/v1/models")!
+        url.queryItems = [URLQueryItem(name: "limit", value: "1000")]
+        var ids = Set<String>()
+        var cursors = Set<String>()
+        while true {
+            try Task.checkCancellation()
+            var request = URLRequest(url: url.url!, timeoutInterval: 20)
+            request.setValue(key, forHTTPHeaderField: "x-api-key")
+            request.setValue("2023-06-01", forHTTPHeaderField: "anthropic-version")
+            let data = try await send(request, configuration: configuration)
+            guard let page = try? JSONDecoder().decode(Page.self, from: data) else { throw SuggestionFailure.invalidReply }
+            ids.formUnion(page.data.map(\.id).filter { !$0.isEmpty })
+            if !page.has_more { return ids.sorted() }
+            guard let cursor = page.last_id, !cursor.isEmpty, cursors.insert(cursor).inserted else { throw SuggestionFailure.invalidReply }
+            url.queryItems = [URLQueryItem(name: "limit", value: "1000"), URLQueryItem(name: "after_id", value: cursor)]
+        }
+    }
+
+    public static func fromEnvironment(_ environment: [String: String] = ProcessInfo.processInfo.environment,
+                                       keyName: String = "ANTHROPIC_API_KEY", baseName: String = "ANTHROPIC_BASE_URL",
+                                       modelName: String = "ANTHROPIC_MODEL") throws -> Claude? {
+        guard let key = environment[keyName], !key.isEmpty else { return nil }
+        guard baseName == "ANTHROPIC_BASE_URL" || environment[baseName] != nil,
+              modelName == "ANTHROPIC_MODEL" || environment[modelName] != nil else { throw SuggestionFailure.configuration }
+        return try Claude(model: environment[modelName] ?? "claude-haiku-4-5-20251001", key: key,
+                          baseURL: environment[baseName] ?? "https://api.anthropic.com")
     }
 
     public func suggest(_ input: SuggestionRequest) async throws -> String {

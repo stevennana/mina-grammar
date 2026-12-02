@@ -3,9 +3,9 @@
 ## Install and try your first suggestion
 
 1. Download the Apple Silicon DMG from the [0.0.17 release](https://github.com/stevennana/mina-grammar/releases/tag/v0.0.17). Open the DMG and drag the app to the **Applications** shortcut. Eject the image and launch the copy in Applications. To build the image yourself, follow the [developer guide](developer-guide.md).
-2. Click **Aa** in the menu bar. To try the app without a key, open **Settings → AI Connection**, choose **Local examples**, and save.
+2. On first launch, select an AI connection and click **Save**. Choose **Automatic** to continue without entering credentials. Reopen **AI Connection** from the pencil menu → **Settings**.
 3. For inline suggestions, follow the [Accessibility setup steps](#enable-accessibility). Manage per-app behavior in the App permissions table under **Settings → Editor**.
-4. In a TextEdit plain-text document, select `She have sent the report.` and click its inline badge. Choose **Correct** to see the example correction.
+4. In a TextEdit plain-text document, select `She have sent the report.` and click its inline badge. Choose **Correct** to request a correction from your provider.
 
 Custom builds use the name chosen at build time. The 0.0.17 download uses ad hoc signing. Gatekeeper may restrict a copy downloaded from the internet.
 
@@ -13,7 +13,7 @@ In the Slack desktop composer, select an English sentence to refine it. For a pl
 
 ## Enable Accessibility
 
-Mina Grammar uses macOS Accessibility to locate the current sentence, place its inline button and apply an edit you accept. On the first launch without permission, Settings shows a setup guide. You can reopen it from **Aa → Set Up Accessibility…** while permission is missing.
+Mina Grammar uses macOS Accessibility to locate the current sentence, place its inline button and apply an edit you accept. On the first launch without permission, Settings shows a setup guide. You can reopen it from **Pencil menu → Set Up Accessibility…** while permission is missing.
 
 1. Click **Open Accessibility Settings**. You can also open **System Settings → Privacy & Security → Accessibility**.
 2. Turn on the installed copy of **Mina Grammar**. If it is missing from the list, click **+**, choose the app in **Applications**, and click **Open**. For a custom build, look for its chosen display name.
@@ -25,16 +25,16 @@ If the installed app still shows **Required** after an update, quit it and check
 
 ## Start at login
 
-On its first normal launch, the installed app registers to open when you sign in to your Mac. To change this, open **Aa → Settings → General**, change **Open at login**, and click **Save**. If approval is pending, select **Open Login Items** and allow the app in macOS System Settings. Later launches respect changes made in either location.
+On its first normal launch, the installed app registers to open when you sign in to your Mac. To change this, open **Pencil menu → Settings → General**, change **Open at login**, and click **Save**. If approval is pending, select **Open Login Items** and allow the app in macOS System Settings. Later launches respect changes made in either location.
 
 ## Connect an AI provider
 
 | Connection | Configuration |
 |---|---|
-| Claude API | Enter the Anthropic model ID and API key, then save. |
-| OpenAI-compatible API | Enter the Chat Completions base URL, model ID, and key. Use **Models…** to search a supported server catalog or type the ID yourself. |
-| Claude environment variables | Launch the executable from the terminal that exports the variables. |
-| Automatic or local examples | Automatic uses Claude environment credentials when available. Choose Local examples to test fixed responses. |
+| Claude API | Check the displayed Anthropic URL, enter your API key, click **Load models…**, and choose a model. You can also type a model ID. |
+| OpenAI-compatible API | Enter your server’s base URL, then its API key. Choose **Load models…** and select a model, or enter an ID manually for servers without a catalog. |
+| Claude environment variables | Set the variable names for your key, base URL, and model. Launch the executable from a process that exports them. |
+| Automatic | Save without credentials. At request time the app tries standard Claude environment variables first, then the OpenAI-compatible LLM_BASE, TOKEN and MODEL variables. With neither configured, open AI Connection to choose a provider. |
 
 For OpenRouter, use `https://openrouter.ai/api/v1`. Keys entered in Settings are stored in macOS Keychain. Leave the key field blank to retain an existing key for that connection. Compatible-server keys are scoped to the endpoint. Save the key in Settings for Finder launches, which may not inherit shell variables.
 
@@ -57,7 +57,7 @@ Use one of the three option buttons for each app, then **Save**. **Cancel** disc
 - Pause after typing Korean to see **Translate**. An English error candidate offers **Correct**. Select grammatical English to **Refine** it.
 - Switch modes in the open card. Refine shows the source and proposal, with removed and added words marked. **No changes needed.** means that the provider returned the source unchanged.
 - In plain-text TextEdit documents and plain text in the Notes body, click **Insert** or press **Tab** to replace only the target sentence or selection. **⌘Z** undoes that edit. In a Messages draft, **Insert** uses the editor’s Paste command. In Safari’s default Copy mode, click **Copy** and paste the result yourself.
-- Press **Esc** to dismiss it. Moving the caret or switching apps ends the previous session. Use **Aa → Pause** to suspend observation.
+- Press **Esc** to dismiss it. Moving the caret or switching apps ends the previous session. Use **Pencil menu → Pause** to suspend observation.
 
 ## Writing styles and diagnostics
 

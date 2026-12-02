@@ -10,6 +10,17 @@ private final class StubTransport: URLProtocol {
     override func startLoading() {
         let url = request.url!
         let scenario = url.pathComponents[1]
+        if url.host == "api.anthropic.com" && url.path == "/v1/models" {
+            #expect(request.value(forHTTPHeaderField: "x-api-key") == "catalog-fixture")
+            #expect(request.value(forHTTPHeaderField: "anthropic-version") == "2023-06-01")
+            let next = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "after_id" }?.value
+            if let next { #expect(next == "b") }
+            let body = next == nil ? #"{"data":[{"id":"b"}],"has_more":true,"last_id":"b"}"# : #"{"data":[{"id":"a"}],"has_more":false,"last_id":"a"}"#
+            client?.urlProtocol(self, didReceive: HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil)!, cacheStoragePolicy: .notAllowed)
+            client?.urlProtocol(self, didLoad: Data(body.utf8))
+            client?.urlProtocolDidFinishLoading(self)
+            return
+        }
         let failures: [String: URLError.Code] = ["offline": .notConnectedToInternet, "timeout": .timedOut, "dns": .cannotFindHost, "tls": .serverCertificateUntrusted]
         if let failure = failures[scenario] {
             client?.urlProtocol(self, didFailWithError: URLError(failure))
@@ -165,4 +176,13 @@ func liveOpenRouterModelsAndCorrection() async throws {
     for provider: any SuggestionProvider in [claude as any SuggestionProvider, compatible] {
         _ = try await provider.suggest(request)
     }
+}
+
+@Test func claudeCatalogAndCustomVariableNames() async throws {
+    let config = URLSessionConfiguration.ephemeral
+    config.protocolClasses = [StubTransport.self]
+    #expect(try await Claude.models(key: "catalog-fixture", configuration: config) == ["a", "b"])
+    let env = ["MY_KEY": "fixture", "MY_URL": "https://example.invalid", "MY_MODEL": "model"]
+    #expect(try Claude.fromEnvironment(env) == nil)
+    #expect(try Claude.fromEnvironment(env, keyName: "MY_KEY", baseName: "MY_URL", modelName: "MY_MODEL") != nil)
 }

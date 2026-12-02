@@ -64,8 +64,24 @@ import AIIntegration
         retentionTimer = Timer.scheduledTimer(withTimeInterval: 3600, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.diagnostics.refresh() }
         }
+        // Accessory apps have no default Edit menu to route standard text-field shortcuts.
+        let mainMenu = NSMenu()
+        let appItem = NSMenuItem()
+        mainMenu.addItem(appItem)
+        appItem.submenu = NSMenu()
+        let edit = NSMenu(title: "Edit")
+        let editItem = NSMenuItem()
+        mainMenu.addItem(editItem)
+        editItem.submenu = edit
+        edit.addItem(withTitle: "Cut", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
+        edit.addItem(withTitle: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        edit.addItem(withTitle: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+        edit.addItem(withTitle: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+        NSApp.mainMenu = mainMenu
         status = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-        status.button?.title = "Aa"
+        let icon = NSImage(systemSymbolName: "square.and.pencil", accessibilityDescription: displayName)
+        icon?.isTemplate = true
+        status.button?.image = icon
         status.button?.toolTip = interrupted ? displayName + " · The previous session may have ended unexpectedly. See Settings → Diagnostics." : displayName
         status.button?.setAccessibilityLabel(displayName + " writing menu")
         let menu = NSMenu()
@@ -103,10 +119,15 @@ import AIIntegration
         schedule()
         let showGuide = !editor.hasPermission && !defaults.bool(forKey: "accessibilityGuideShown")
         if showGuide { defaults.set(true, forKey: "accessibilityGuideShown") }
-        if showGuide || CommandLine.arguments.contains("--settings") { DispatchQueue.main.async { self.settings() } }
+        if showGuide || needsConnectionSetup || CommandLine.arguments.contains("--settings") { DispatchQueue.main.async { self.settings() } }
         else if developerMode && CommandLine.arguments.contains("--compose") {
             DispatchQueue.main.async { self.manual() }
         }
+    }
+
+    private var needsConnectionSetup: Bool {
+        guard !CommandLine.arguments.contains("--editor-e2e"), !PopupTiming.enabled else { return false }
+        return ConnectionPreferences.Mode(rawValue: defaults.string(forKey: "provider") ?? "") == nil
     }
 
     func menuWillOpen(_ menu: NSMenu) {
@@ -375,7 +396,7 @@ import AIIntegration
         let provider: SuggestionProvider
         do {
             switch defaults.string(forKey: "provider") {
-            case "examples": provider = exampleProvider
+            case "examples" where defaults.volatileDomain(forName: UserDefaults.argumentDomain)["provider"] as? String == "examples": provider = exampleProvider
             case "openai":
                 providerKind = .openAICompatible
                 guard let url = defaults.string(forKey: "openAIBaseURL"), let model = defaults.string(forKey: "openAIModel"),
@@ -387,12 +408,26 @@ import AIIntegration
                     throw SuggestionFailure.configuration
                 }
                 provider = try Claude(model: model, key: key)
-            default:
+            case "environment":
                 providerKind = .claude
-                if let environment = try Claude.fromEnvironment() { provider = environment }
-                else if defaults.string(forKey: "provider") == "environment" {
-                    throw SuggestionFailure.configuration
-                } else { providerKind = .examples; provider = Examples() }
+                guard let claude = try Claude.fromEnvironment(
+                    keyName: defaults.string(forKey: "claudeKeyVariable") ?? "ANTHROPIC_API_KEY",
+                    baseName: defaults.string(forKey: "claudeBaseVariable") ?? "ANTHROPIC_BASE_URL",
+                    modelName: defaults.string(forKey: "claudeModelVariable") ?? "ANTHROPIC_MODEL"
+                ) else { throw SuggestionFailure.configuration }
+                provider = claude
+            case "automatic":
+                providerKind = .claude
+                if let claude = try Claude.fromEnvironment() { provider = claude }
+                else {
+                    providerKind = .openAICompatible
+                    let env = ProcessInfo.processInfo.environment
+                    guard let base = env["LLM_BASE"], let key = env["TOKEN"], let model = env["MODEL"] else {
+                        throw SuggestionFailure.configuration
+                    }
+                    provider = try OpenAICompatible(baseURL: base, model: model, key: key)
+                }
+            default: throw SuggestionFailure.configuration
             }
         } catch { show(nil, ReportedFailure(error)); return }
         session.start(source, mode: mode, style: style, provider: provider) { result in
@@ -445,14 +480,17 @@ import AIIntegration
             baseURL: defaults.string(forKey: "openAIBaseURL") ?? ProcessInfo.processInfo.environment["LLM_BASE"] ?? "https://api.openai.com/v1",
             openAIModel: defaults.string(forKey: "openAIModel") ?? ProcessInfo.processInfo.environment["MODEL"] ?? "",
             claudeModel: defaults.string(forKey: "model") ?? "", policy: appPolicy)
+        initial.keyVariable = defaults.string(forKey: "claudeKeyVariable") ?? initial.keyVariable
+        initial.baseVariable = defaults.string(forKey: "claudeBaseVariable") ?? initial.baseVariable
+        initial.modelVariable = defaults.string(forKey: "claudeModelVariable") ?? initial.modelVariable
         initial.styles = styles.load()
-        let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 568, height: 560),
+        let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 650, height: 580),
                               styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
         window.delegate = self
         window.title = displayName + " Settings"
         window.isReleasedWhenClosed = false
         var names: [String: String] = [:]
-        window.contentView = NSHostingView(rootView: SettingsView(initial: initial, displayName: displayName, loginStatus: { self.loginItem.status }, openLoginItems: loginItem.openSystemSettings, discovered: discovered, diagnostics: diagnostics, export: exportDiagnostics, chooseApp: AppSelection.choose, appName: { id in
+        window.contentView = NSHostingView(rootView: SettingsView(initial: initial, setupConnection: needsConnectionSetup, displayName: displayName, loginStatus: { self.loginItem.status }, openLoginItems: loginItem.openSystemSettings, discovered: discovered, diagnostics: diagnostics, export: exportDiagnostics, chooseApp: AppSelection.choose, appName: { id in
             if let cached = names[id] { return cached }
             let name = AppSelection.name(id)
             names[id] = name
@@ -461,16 +499,20 @@ import AIIntegration
             if !NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!) {
                 _ = AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary)
             }
-        }, models: { url, entered in
+        }, models: { mode, url, entered in
             let attempt = DiagnosticAttempt()
             do {
+                if mode == .keychain {
+                    guard let key = entered.isEmpty ? try Secret.read() : entered else { throw SuggestionFailure.configuration }
+                    return try await Claude.models(key: key)
+                }
                 guard let key = entered.isEmpty ? try self.openAIKey(url) : entered else { throw SuggestionFailure.configuration }
                 return try await OpenAICompatible.models(baseURL: url, key: key)
             } catch {
                 if !Task.isCancelled && !(error is CancellationError) {
                     let report = ReportedFailure(error)
                     self.diagnostics.record(DiagnosticEvent(.models, code: report.failure.diagnosticCode, attempt: attempt,
-                        provider: .openAICompatible, httpStatus: report.httpStatus, osCode: report.osCode))
+                        provider: mode == .keychain ? .claude : .openAICompatible, httpStatus: report.httpStatus, osCode: report.osCode))
                 }
                 throw error
             }
@@ -499,6 +541,11 @@ import AIIntegration
         if let error = draft.styles.validationError { return error }
         let trim = CharacterSet.whitespacesAndNewlines
         let url = draft.baseURL.trimmingCharacters(in: trim)
+        if draft.mode == .environment {
+            let names = [draft.keyVariable, draft.baseVariable, draft.modelVariable]
+            guard names.allSatisfy({ $0.range(of: #"^[A-Za-z_][A-Za-z0-9_]*$"#, options: .regularExpression) != nil }),
+                  Set(names).count == names.count else { return "Enter three distinct environment variable names." }
+        }
         let connectionChanged = draft.mode != initial.mode || draft.baseURL != initial.baseURL || draft.openAIModel != initial.openAIModel || draft.claudeModel != initial.claudeModel || !key.isEmpty
         if connectionChanged && (draft.mode == .openai || draft.mode == .keychain) {
             let openAI = draft.mode == .openai
@@ -533,6 +580,11 @@ import AIIntegration
                 diagnostics.record(DiagnosticEvent(.settings, code: .settings, osCode: (error as NSError).code))
                 return "Could not update Open at login. Check Login Items in System Settings."
             }
+        }
+        if draft.mode == .environment {
+            defaults.set(draft.keyVariable, forKey: "claudeKeyVariable")
+            defaults.set(draft.baseVariable, forKey: "claudeBaseVariable")
+            defaults.set(draft.modelVariable, forKey: "claudeModelVariable")
         }
         defaults.set(draft.mode.rawValue, forKey: "provider")
         appPolicy = draft.policy

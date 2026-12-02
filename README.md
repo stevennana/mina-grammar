@@ -14,7 +14,7 @@ Tested on macOS 15.6.1. The app is ad hoc signed and has no Apple notarization t
 
 ## Try it
 
-1. Open **Aa → Settings → AI Connection**. Choose Claude or an OpenAI-compatible server. You can search the model catalog on servers such as OpenRouter.
+1. On first launch choose an AI connection, or open **Pencil menu → Settings → AI Connection** later. Choose Claude or an OpenAI-compatible server. You can search the model catalog on servers such as OpenRouter.
 2. Enable macOS Accessibility for inline suggestions using the [permission guide](docs/user-guide.md#enable-accessibility). Open **Settings → Editor** to check its status. Use the **App permissions** table to search discovered apps and select Exclude, Copy, or Insert. Chrome, Safari, and Visual Studio Code default to Copy. Messages, TextEdit, Notes, and untested apps default to Insert. Insert offers Copy and a targeted replacement attempt even in untested apps. **Exclusive App** on an inline card immediately excludes its source app. In **Style**, choose a default writing style and optional per-app overrides.
 3. Click the sentence button. In TextEdit, **Insert ⇥** lets you press Tab to replace the current sentence or selection. Press ⌘Z to restore the original. A small **C** in the upper-right corner identifies copy-only results.
 
