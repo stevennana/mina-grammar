@@ -14,7 +14,7 @@ func isolatedEditor(bundle: URL, directory: URL, html: String, chrome: Bool, for
     var args = ["--user-data-dir=" + profile.path]
     if forceAccessibility { args.append("--force-renderer-accessibility") }
     if chrome {
-        try html.replacingOccurrences(of: "__KIND__", with: "plain").write(to: file, atomically: true, encoding: .utf8)
+        try html.replacingOccurrences(of: "__KIND__", with: "chrome").write(to: file, atomically: true, encoding: .utf8)
         let page = googleTranslate ? "https://translate.google.co.kr/?hl=ko&sl=en&tl=ko&text=asks%20anything%3F%20&op=translate" : file.absoluteString
         args += ["--no-first-run", "--no-default-browser-check", "--disable-sync", page]
     } else {
