@@ -48,17 +48,21 @@ public struct SettingsView: View {
     private let models: (String, String) async throws -> [String]
     private let chooseApp: () -> String?
     private let appName: (String) -> String
-    private let permission: (Bool) -> Bool
+    private let displayName: String
+    private let openAccessibility: () -> Void
+    private let permission: () -> Bool
     private let save: (ConnectionPreferences, String) -> String?
     private let close: () -> Void
-    public init(initial: ConnectionPreferences, loginStatus: @escaping () -> LoginItemStatus, openLoginItems: @escaping () -> Void, discovered: DiscoveredApps, diagnostics: Diagnostics, export: @escaping (DiagnosticScope) -> Void, chooseApp: @escaping () -> String?, appName: @escaping (String) -> String, permission: @escaping (Bool) -> Bool,
+    public init(initial: ConnectionPreferences, displayName: String, loginStatus: @escaping () -> LoginItemStatus, openLoginItems: @escaping () -> Void, discovered: DiscoveredApps, diagnostics: Diagnostics, export: @escaping (DiagnosticScope) -> Void, chooseApp: @escaping () -> String?, appName: @escaping (String) -> String, permission: @escaping () -> Bool, openAccessibility: @escaping () -> Void,
                 models: @escaping (String, String) async throws -> [String],
                 save: @escaping (ConnectionPreferences, String) -> String?, close: @escaping () -> Void) {
         _draft = State(initialValue: initial)
         _loginStatus = State(initialValue: loginStatus())
         self.currentLoginStatus = loginStatus
         self.openLoginItems = openLoginItems
-        _trusted = State(initialValue: permission(false))
+        self.displayName = displayName
+        self.openAccessibility = openAccessibility
+        _trusted = State(initialValue: permission())
         self.discovered = discovered
         self.diagnostics = diagnostics
         self.export = export
@@ -69,6 +73,16 @@ public struct SettingsView: View {
     }
     public var body: some View {
         VStack(alignment: .leading) {
+            if !trusted {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Enable Accessibility for inline suggestions").font(.headline)
+                    Text("\(displayName) needs access to read the current sentence and insert a suggestion when you choose.")
+                    Text("In System Settings → Privacy & Security → Accessibility, turn on \(displayName). If it is missing, click + and select the app from Applications.")
+                    Button("Open Accessibility Settings", action: openAccessibility)
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                .padding([.horizontal, .top])
+            }
             TabView {
                 Form {
                     Toggle("Open at login", isOn: Binding(
@@ -123,8 +137,7 @@ public struct SettingsView: View {
                     HStack {
                         Text("Accessibility")
                         Spacer()
-                        if trusted { Text("Allowed").foregroundStyle(.secondary) }
-                        else { Button("Request permission") { trusted = permission(true) } }
+                        Text(trusted ? "Allowed" : "Required").foregroundStyle(.secondary)
                     }
                     EditorPolicyTable(policy: $draft.policy, addedAppIDs: $draft.addedAppIDs, discovered: discovered, chooseApp: chooseApp, appName: appName)
                 }.formStyle(.grouped).tabItem { Label("Editor", systemImage: "text.cursor") }
@@ -164,7 +177,7 @@ public struct SettingsView: View {
         .onChange(of: draft.mode) { _ in clearCatalog() }
         .frame(minWidth: 490, minHeight: 340)
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-            trusted = permission(false)
+            trusted = permission()
             loginStatus = currentLoginStatus()
         }
     }

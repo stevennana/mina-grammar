@@ -7,7 +7,7 @@ import Presentation
 import MacIntegration
 import AIIntegration
 
-@MainActor final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
+@MainActor final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelegate {
     let displayName = Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String ?? "Mina Grammar"
     let developerMode = CommandLine.arguments.contains("--dev-mode")
     let overlay = Overlay()
@@ -26,6 +26,7 @@ import AIIntegration
                                  failFirst: defaults.bool(forKey: "exampleFailFirst"))
     var settingsWindow: NSWindow?
     var status: NSStatusItem!
+    private let accessibilityItem = NSMenuItem()
     var timer: Timer?
     let popup = PopupSession()
     let dismissal = CardDismissal()
@@ -68,6 +69,12 @@ import AIIntegration
         status.button?.toolTip = interrupted ? displayName + " · The previous session may have ended unexpectedly. See Settings → Diagnostics." : displayName
         status.button?.setAccessibilityLabel(displayName + " writing menu")
         let menu = NSMenu()
+        menu.delegate = self
+        accessibilityItem.title = "Set Up Accessibility…"
+        accessibilityItem.target = self
+        accessibilityItem.action = #selector(settings)
+        menu.addItem(accessibilityItem)
+        menuWillOpen(menu)
         if developerMode {
             menu.addItem(withTitle: "Check current sentence", action: #selector(current), keyEquivalent: "").target = self
             menu.addItem(withTitle: "Compose…", action: #selector(manual), keyEquivalent: "").target = self
@@ -94,10 +101,16 @@ import AIIntegration
             distributed.addObserver(self, selector: #selector(availability(_:)), name: Notification.Name(name), object: nil)
         }
         schedule()
-        if CommandLine.arguments.contains("--settings") { DispatchQueue.main.async { self.settings() } }
+        let showGuide = !editor.hasPermission && !defaults.bool(forKey: "accessibilityGuideShown")
+        if showGuide { defaults.set(true, forKey: "accessibilityGuideShown") }
+        if showGuide || CommandLine.arguments.contains("--settings") { DispatchQueue.main.async { self.settings() } }
         else if developerMode && CommandLine.arguments.contains("--compose") {
             DispatchQueue.main.async { self.manual() }
         }
+    }
+
+    func menuWillOpen(_ menu: NSMenu) {
+        accessibilityItem.isHidden = editor.hasPermission
     }
 
     func schedule() {
@@ -439,13 +452,15 @@ import AIIntegration
         window.title = displayName + " Settings"
         window.isReleasedWhenClosed = false
         var names: [String: String] = [:]
-        window.contentView = NSHostingView(rootView: SettingsView(initial: initial, loginStatus: { self.loginItem.status }, openLoginItems: loginItem.openSystemSettings, discovered: discovered, diagnostics: diagnostics, export: exportDiagnostics, chooseApp: AppSelection.choose, appName: { id in
+        window.contentView = NSHostingView(rootView: SettingsView(initial: initial, displayName: displayName, loginStatus: { self.loginItem.status }, openLoginItems: loginItem.openSystemSettings, discovered: discovered, diagnostics: diagnostics, export: exportDiagnostics, chooseApp: AppSelection.choose, appName: { id in
             if let cached = names[id] { return cached }
             let name = AppSelection.name(id)
             names[id] = name
             return name
-        }, permission: { request in
-            request ? AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary) : AXIsProcessTrusted()
+        }, permission: { self.editor.hasPermission }, openAccessibility: {
+            if !NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!) {
+                _ = AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary)
+            }
         }, models: { url, entered in
             let attempt = DiagnosticAttempt()
             do {

@@ -4,12 +4,24 @@
 
 1. Download the Apple Silicon DMG from the [0.0.17 release](https://github.com/stevennana/mina-grammar/releases/tag/v0.0.17). Open the DMG and drag the app to the **Applications** shortcut. Eject the image and launch the copy in Applications. To build the image yourself, follow the [developer guide](developer-guide.md).
 2. Click **Aa** in the menu bar. To try the app without a key, open **Settings → AI Connection**, choose **Local examples**, and save.
-3. For inline suggestions, go to **Settings → Editor → Request permission** and enable the installed app in the macOS Accessibility list. Manage per-app behavior in the App permissions table on this tab.
+3. For inline suggestions, follow the [Accessibility setup steps](#enable-accessibility). Manage per-app behavior in the App permissions table under **Settings → Editor**.
 4. In a TextEdit plain-text document, select `She have sent the report.` and click its inline badge. Choose **Correct** to see the example correction.
 
 Custom builds use the name chosen at build time. The 0.0.17 download uses ad hoc signing. Gatekeeper may restrict a copy downloaded from the internet.
 
 In the Slack desktop composer, select an English sentence to refine it. For a plain paragraph, look just below the end of the text. The button can appear at the input field’s edge when Slack does not expose usable text bounds.
+
+## Enable Accessibility
+
+Mina Grammar uses macOS Accessibility to locate the current sentence, place its inline button and apply an edit you accept. On the first launch without permission, Settings shows a setup guide. You can reopen it from **Aa → Set Up Accessibility…** while permission is missing.
+
+1. Click **Open Accessibility Settings**. You can also open **System Settings → Privacy & Security → Accessibility**.
+2. Turn on the installed copy of **Mina Grammar**. If it is missing from the list, click **+**, choose the app in **Applications**, and click **Open**. For a custom build, look for its chosen display name.
+3. Return to Mina Grammar. **Settings → Editor → Accessibility** should show **Allowed**. If macOS asks you to quit and reopen the app, do so. Select a sentence in a plain-text TextEdit document to try the inline button.
+
+If the installed app still shows **Required** after an update, quit it and check that the entry in the Accessibility list points to the copy you use. If necessary, remove the old Mina Grammar entry with **−**, add the copy from Applications with **+**, enable it and reopen the app.
+
+[Apple’s Accessibility permission guide](https://support.apple.com/guide/mac-help/mh43185/mac)
 
 ## Start at login
 
