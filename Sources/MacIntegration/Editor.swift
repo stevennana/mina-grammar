@@ -172,6 +172,7 @@ class AXTarget: EditorTarget {
 enum AXEditor {
     private static let targets: [String: AXTarget.Type] = [
         TextEditTarget.bundleID: TextEditTarget.self,
+        ChromeTarget.bundleID: ChromeTarget.self,
         SafariTarget.bundleID: SafariTarget.self,
         NotesTarget.bundleID: NotesTarget.self,
         MessagesTarget.bundleID: MessagesTarget.self,

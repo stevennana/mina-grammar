@@ -9,7 +9,7 @@ public struct LocalAppPolicies {
         NotesTarget.bundleID: .insert,
         SafariTarget.bundleID: .copy,
         MessagesTarget.bundleID: .insert,
-        "com.google.Chrome": .copy,
+        ChromeTarget.bundleID: .copy,
         "com.microsoft.VSCode": .copy
     ]
     private let defaults: UserDefaults

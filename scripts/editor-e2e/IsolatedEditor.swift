@@ -2,7 +2,7 @@ import AppKit
 import ApplicationServices
 
 /// Every launched process uses a disposable profile. Check ownership before sending input.
-func isolatedEditor(bundle: URL, directory: URL, html: String, chrome: Bool, forceAccessibility: Bool) throws {
+func isolatedEditor(bundle: URL, directory: URL, html: String, chrome: Bool, forceAccessibility: Bool, googleTranslate: Bool = false) throws {
     let id = chrome ? "com.google.Chrome" : "com.microsoft.VSCode"
     guard let host = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id),
           let executable = Bundle(url: host)?.executableURL else { throw TestFailure("Missing editor " + id) }
@@ -15,7 +15,8 @@ func isolatedEditor(bundle: URL, directory: URL, html: String, chrome: Bool, for
     if forceAccessibility { args.append("--force-renderer-accessibility") }
     if chrome {
         try html.replacingOccurrences(of: "__KIND__", with: "plain").write(to: file, atomically: true, encoding: .utf8)
-        args += ["--no-first-run", "--no-default-browser-check", "--disable-sync", file.absoluteString]
+        let page = googleTranslate ? "https://translate.google.co.kr/?hl=ko&sl=en&tl=ko&text=asks%20anything%3F%20&op=translate" : file.absoluteString
+        args += ["--no-first-run", "--no-default-browser-check", "--disable-sync", page]
     } else {
         let user = profile.appendingPathComponent("User")
         try FileManager.default.createDirectory(at: user, withIntermediateDirectories: true)
@@ -41,6 +42,11 @@ func isolatedEditor(bundle: URL, directory: URL, html: String, chrome: Bool, for
     }
     let running = try until("Isolated host did not launch", seconds: 12) { NSRunningApplication(processIdentifier: process.processIdentifier).flatMap { $0.isFinishedLaunching ? $0 : nil } }
     let root = AXUIElementCreateApplication(process.processIdentifier)
+    if googleTranslate {
+        _ = running.activate(options: .activateAllWindows)
+        try googleTranslateCase(bundle: bundle, directory: directory, chrome: running, root: root)
+        return
+    }
     _ = try until("Isolated editor did not open the fixture window", seconds: 30) {
         (attr(root, kAXWindowsAttribute) as? [AXUIElement])?.first {
             (attr($0, kAXTitleAttribute) as? String)?.contains(title) == true
@@ -75,10 +81,76 @@ func isolatedEditor(bundle: URL, directory: URL, html: String, chrome: Bool, for
         guard let current = window.field, (try? window.check()) != nil else { return nil as Bool? }
         return attr(current, kAXValueAttribute) as? String == expected ? true : nil
     }
+    try waitForPasteCompletion()
     try window.key(6, flags: .maskCommand)
     _ = try until("Undo did not restore the document") {
         window.field.flatMap { attr($0,kAXValueAttribute) as? String == original ? true : nil }
     }
     try expect(try app.count("pasteWrite") == 1 && app.count("directWrite") == 0, "Unexpected method count")
     record(id + (forceAccessibility ? " (forced accessibility)" : " (default accessibility)") + ": isolated editor replaced the second occurrence; Undo restored the full document")
+    if chrome {
+        try window.key(20, flags: fixtureFlags)
+        try window.key(0, flags: .maskCommand)
+        try app.press("Refine", from: window)
+        try app.copy(expected: "Could you share the draft?", from: window)
+        record("Chrome HTML text input: Refine and Copy")
+        try checkAddressBar(app, window: window)
+    }
+}
+
+private func waitForPasteCompletion() throws {
+    _ = try until("Paste verification did not finish") {
+        NSPasteboard.general.types?.contains(.init("com.stevennana.LightGrammar.paste-operation")) == true ? nil : true
+    }
+}
+
+private func checkAddressBar(_ app: InstalledApp, window: FixtureWindow) throws {
+    try window.key(37, flags: .maskCommand)
+    _ = try until("Chrome address bar did not acquire focus") {
+        window.field.flatMap { attr($0,kAXRoleAttribute) as? String == kAXTextFieldRole ? true : nil }
+    }
+    Thread.sleep(forTimeInterval: 0.8)
+    let reads = try app.count("readBody")
+    let requests = try app.count("request")
+    Thread.sleep(forTimeInterval: 2.3)
+    try expect(try app.panel == nil && app.count("readBody") == reads && app.count("request") == requests,
+               "Chrome address bar produced a panel, read or request")
+    record("Chrome address bar: no badge, body reads or requests while focused")
+}
+
+/// Opt-in network test. Only the prefilled, synthetic source in a disposable profile is submitted.
+private func googleTranslateCase(bundle: URL, directory: URL, chrome: NSRunningApplication, root: AXUIElement) throws {
+    let app = try InstalledApp(bundle: bundle, directory: directory,
+                               arguments: ["-appPolicyModes", "{ \"com.google.Chrome\" = insert; }"], examples: false)
+    defer { app.stop() }
+    let field = try until("Google Translate did not focus its prefilled source", seconds: 25) { () -> AXUIElement? in
+        guard NSWorkspace.shared.frontmostApplication?.processIdentifier == chrome.processIdentifier,
+              let f = element(attr(root,kAXFocusedUIElementAttribute)), attr(f,kAXRoleAttribute) as? String == kAXTextAreaRole,
+              (attr(f,kAXValueAttribute) as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) == "asks anything?" else { return nil }
+        var node = f
+        for _ in 0..<64 {
+            if attr(node,kAXRoleAttribute) as? String == "AXWebArea" {
+                return (attr(node,kAXURLAttribute) as? URL)?.host == "translate.google.co.kr" ? f : nil
+            }
+            guard let parent = element(attr(node,kAXParentAttribute)) else { break }
+            node = parent
+        }
+        return nil
+    }
+    let window = FixtureWindow(app: chrome, field: field)
+    let original = attr(field,kAXValueAttribute) as? String
+    try window.key(0, flags: .maskCommand)
+    let badge = try until("Missing Google Translate source badge") {
+        ["Correct", "Refine"].first { app.control($0) != nil }
+    }
+    try app.press(badge, from: window)
+    _ = try until("Missing live suggestion", seconds: 30) { app.control("Insert") }
+    try app.press("Insert", from: window)
+    _ = try until("Source field was not updated") {
+        (attr(field,kAXValueAttribute) as? String).flatMap { !$0.isEmpty && $0 != original ? true : nil }
+    }
+    try waitForPasteCompletion()
+    try window.key(6, flags: .maskCommand)
+    _ = try until("Undo did not restore Google Translate source") { attr(field,kAXValueAttribute) as? String == original ? true : nil }
+    record("Google Translate source: " + badge + ", live suggestion, Insert and Undo")
 }

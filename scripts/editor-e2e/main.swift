@@ -186,7 +186,7 @@ func textEditCase(_ app: InstalledApp, directory: URL, actions: String = "both")
 func run() throws {
     let option = CommandLine.arguments.count == 4 ? CommandLine.arguments[3] : ""
     let live = option == "--live"
-    guard CommandLine.arguments.count == 3 || (CommandLine.arguments.count == 4 && ["--slack", "--tab-insert", "--live", "--late-copy", "--late-focus", "--notes", "--messages", "--unregistered", "--ignore-write", "--paste", "--chrome", "--vscode", "--chrome-default", "--vscode-default"].contains(option)) else {
+    guard CommandLine.arguments.count == 3 || (CommandLine.arguments.count == 4 && ["--slack", "--tab-insert", "--live", "--late-copy", "--late-focus", "--notes", "--messages", "--unregistered", "--ignore-write", "--paste", "--chrome-translate", "--chrome", "--vscode", "--chrome-default", "--vscode-default"].contains(option)) else {
         throw TestFailure("Expected a bundle, a fixture template and at most one documented editor test option")
     }
     guard AXIsProcessTrusted() else { throw TestFailure("Driver requires Accessibility permission") }
@@ -205,7 +205,8 @@ func run() throws {
     }
     if option.hasPrefix("--chrome") || option.hasPrefix("--vscode") {
         try isolatedEditor(bundle: bundle, directory: dir, html: html, chrome: option.hasPrefix("--chrome"),
-                           forceAccessibility: !option.hasSuffix("-default"))
+                           forceAccessibility: !option.hasSuffix("-default") && option != "--chrome-translate",
+                           googleTranslate: option == "--chrome-translate")
         return
     }
     if option == "--slack" {

@@ -23,6 +23,8 @@ If the installed app still shows **Required** after an update, quit it and check
 
 [Apple’s Accessibility permission guide](https://support.apple.com/guide/mac-help/mh43185/mac)
 
+In 0.0.19, click inside a Chrome webpage’s text field and select the sentence to refine. This includes the Google Translate source field. Chrome starts in Copy mode. Choose **Settings → Editor → Chrome → Insert** and save to replace the selection directly. The Chrome address bar is excluded.
+
 ## Start at login
 
 On its first normal launch, the installed app registers to open when you sign in to your Mac. To change this, open **Pencil menu → Settings → General**, change **Open at login**, and click **Save**. If approval is pending, select **Open Login Items** and allow the app in macOS System Settings. Later launches respect changes made in either location.

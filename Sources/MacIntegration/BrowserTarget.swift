@@ -2,9 +2,8 @@ import Application
 import ApplicationServices
 import Foundation
 
-/// Safari's toolbar also exposes text inputs. Only capture fields inside a web document.
-final class SafariTarget: AXTarget {
-    static let bundleID = "com.apple.Safari"
+/// Browser toolbars also expose text inputs. Bind each target to its web document.
+class BrowserTarget: AXTarget {
     private let webArea: AXUIElement?
     private let page: URL?
 
@@ -15,7 +14,21 @@ final class SafariTarget: AXTarget {
         super.init(sourceAppID: sourceAppID, element: element, document: document, selection: selection, range: range, text: text)
     }
     override func sameOrigin(as other: AXTarget) -> Bool {
-        guard let target = other as? SafariTarget, let webArea, webArea == target.webArea, page == target.page else { return false }
+        guard let target = other as? BrowserTarget, let webArea, webArea == target.webArea, page == target.page else { return false }
         return super.sameOrigin(as: other)
+    }
+}
+
+final class SafariTarget: BrowserTarget {
+    static let bundleID = "com.apple.Safari"
+}
+
+final class ChromeTarget: BrowserTarget {
+    static let bundleID = "com.google.Chrome"
+
+    override class func focusedElement(in root: AXUIElement) -> AXUIElement? {
+        // A role query enables Chromium's on-demand accessibility tree on macOS.
+        _ = attribute(root, kAXRoleAttribute)
+        return super.focusedElement(in: root)
     }
 }
