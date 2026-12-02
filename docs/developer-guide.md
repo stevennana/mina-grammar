@@ -160,3 +160,5 @@ Run `./scripts/test-editors.sh /Applications/MinaGrammar.app --unregistered` to 
 Use `--paste` for an unregistered editor that reports selected text as non-settable. Use `--chrome` and `--vscode` to probe separate profiles with renderer accessibility enabled and Insert explicitly selected. The Code profile additionally enables editor accessibility support. The default suite covers both Safari Copy mode and explicit Insert on its plain and rich web fixtures.
 
 Use `--chrome-default` and `--vscode-default` for the same isolated fixtures without accessibility flags. A missing readable body is reported as a failed prerequisite. The driver uses a disposable profile and leaves ordinary user profiles intact.
+
+In 0.0.19, `--chrome-default` verifies targeted textarea replacement and Undo, Refine and Copy in a single-line HTML input, and suppression in the address bar. The opt-in `--chrome-translate` opens Google Translate in a disposable Chrome profile with default accessibility settings. It submits the prefilled synthetic question to the configured AI provider and checks Insert and Undo in the source field.

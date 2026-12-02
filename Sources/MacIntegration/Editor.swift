@@ -177,6 +177,7 @@ class AXTarget: EditorTarget {
 enum AXEditor {
     private static let targets: [String: AXTarget.Type] = [
         TextEditTarget.bundleID: TextEditTarget.self,
+        ChromeTarget.bundleID: ChromeTarget.self,
         SafariTarget.bundleID: SafariTarget.self,
         NotesTarget.bundleID: NotesTarget.self,
         MessagesTarget.bundleID: MessagesTarget.self,
@@ -184,7 +185,6 @@ enum AXEditor {
     ]
 
     static func selectionAdapter(for id: String) -> AXTarget.Type {
-        if id == ChromeDocumentSelection.bundleID { return ChromeDocumentSelection.self }
         return targets[id] ?? AXTarget.self
     }
 

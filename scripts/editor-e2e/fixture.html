@@ -25,6 +25,7 @@ if (kind === 'rich') {
   field.type = 'password';
   field.value = 'synthetic-only';
 } else { field.rows = 6; field.value = lines.join('\n'); }
+if (kind === 'chrome') document.querySelector('#other').value = 'I just wanted to ask if you could share the draft.';
 document.querySelector('main').append(field);
 function target(select) {
   window.scrollTo(0, 0);
