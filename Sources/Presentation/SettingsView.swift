@@ -22,6 +22,8 @@ public struct ConnectionPreferences {
     public var keyVariable = "ANTHROPIC_API_KEY"
     public var baseVariable = "ANTHROPIC_BASE_URL"
     public var modelVariable = "ANTHROPIC_MODEL"
+    public var shortcut = "Control–Option–G"
+    public var shortcutConflict = false
     public var loginItemChange: Bool?
     public var styles = StylePreferences()
     public var addedAppIDs: Set<String> = []
@@ -90,6 +92,10 @@ public struct SettingsView: View {
             }
             TabView(selection: $tab) {
                 Form {
+                    Picker("Edit selection shortcut", selection: $draft.shortcut) {
+                        ForEach(["Control–Option–G", "Control–Option–M", "Off"], id: \.self) { Text($0) }
+                    }
+                    if draft.shortcutConflict { Text("Shortcut unavailable. Choose another combination and save.") }
                     Toggle("Open at login", isOn: Binding(
                         get: { draft.loginItemChange ?? loginStatus.registered },
                         set: { draft.loginItemChange = $0 == loginStatus.registered ? nil : $0 }

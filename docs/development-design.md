@@ -6,6 +6,10 @@ macOS desktop application. The original design was recorded on 2026-12-01. Relea
 
 A menu bar app offers Korean-to-English translation and English correction or refinement at the point of writing. The user owns the edit. In plain-text TextEdit, for example, the local checker may flag “She have sent the report.” Clicking the badge requests a suggestion, highlights “has,” and offers Apply or Close. Applying changes only that sentence. A Korean request for a draft by Friday should retain both the deadline and the polite tone. Several English translations can satisfy the same request.
 
+## Proposed selection editing workflow
+
+The global shortcut opens a local preview of an explicit selection. The application sends editable paragraphs together so the model can use their shared context. Code and image payloads stay in session memory. The capture adapter determines whether the result can return to a verified range or should be copied for manual paste. [Selection shortcut design](selection-hotkey-design.md)
+
 ## Functional design
 
 | ID | Feature | Behavior |

@@ -94,3 +94,13 @@ Suppose you write **“Can you send me the invoice?”** in both TextEdit and Sl
 For an error, follow **Connection settings** or **Retry** in the card. To share diagnostic details, choose **Details… → Export this incident…**. After closing the card you can still use **Settings → Diagnostics** to export a single operation, the last 24 hours, or all retained events. The local limit is seven days and 3 MiB. Exports contain versions, times, error codes, and attempt/recovery information. Source text, suggestions, instructions, keys, server addresses, and document paths are excluded. Choose whether and where to share the saved file.
 
 [Supported inputs and known limits](editor-support-register.md) · [Project home](../README.md)
+
+## Edit a selection with a shortcut (feature preview)
+
+For a multiline selection, the inline button appears below the right end of the last selected line. If the editor provides only the field bounds, the fallback is the lower-right edge of the visible field.
+
+Select the paragraphs you want to edit and press **Control–Option–G**. In **Settings → General → Edit selection shortcut**, you can choose Control–Option–M or Off. Resolve a shortcut conflict there and click Save.
+
+Edit the **Draft** text directly, then choose Translate, Correct or Refine. Each request uses your latest draft. The app rechecks Markdown after edits and keeps recognized code, images, attachments and their metadata local. Shaded captured objects stay protected. If the source supplied ordinary text without code formatting, wrap any code you want to protect in Markdown backticks or fences before sending.
+
+The **Suggestion** below the draft highlights new wording. Changing the draft discards its previous suggestion. Copy reconstructs the result with the protected content. In a verified plain-text editor, Insert rechecks the original selection before replacing it; moving the caret invalidates Insert. Rich and detached results use Copy. To bring additional rich content with embedded objects into the workflow, select it in the source app and invoke the shortcut again.

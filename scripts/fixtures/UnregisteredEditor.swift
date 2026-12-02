@@ -32,6 +32,17 @@ final class DelayedEditor: PasteEditor {
     }
 }
 
+final class CopyOnlyEditor: NSTextView {
+    override func accessibilityAttributeValue(_ attribute: NSAccessibility.Attribute) -> Any? {
+        if attribute == .selectedTextRange || attribute == .selectedText || attribute == .value { return nil }
+        return super.accessibilityAttributeValue(attribute)
+    }
+    override func isAccessibilitySelectorAllowed(_ selector: Selector) -> Bool {
+        let name = NSStringFromSelector(selector)
+        if ["accessibilitySelectedTextRange", "accessibilitySelectedText", "accessibilityValue"].contains(name) { return false }
+        return super.isAccessibilitySelectorAllowed(selector)
+    }
+}
 let app = NSApplication.shared
 app.setActivationPolicy(.regular)
 let window = NSWindow(contentRect: NSRect(x: 150, y: 220, width: 520, height: 180),
@@ -39,6 +50,7 @@ let window = NSWindow(contentRect: NSRect(x: 150, y: 220, width: 520, height: 18
 let frame = window.contentView!.bounds
 let editor: NSTextView
 switch CommandLine.arguments.last {
+case "--selection-copy": editor = CopyOnlyEditor(frame: frame)
 case "--ignore-write": editor = IgnoringEditor(frame: frame)
 case "--late-copy", "--late-focus": editor = DelayedEditor(frame: frame)
 case "--paste": editor = PasteEditor(frame: frame)
@@ -47,10 +59,15 @@ default: editor = NSTextView(frame: frame)
 editor.allowsUndo = true
 editor.setAccessibilityIdentifier("fixture-body")
 editor.string = "MG test.\nShe have sent the report.\nBetween.\nShe have sent the report.\nEnd."
+if CommandLine.arguments.contains("--selection-copy") {
+    editor.string = "We has updates.\n\n```swift\nCODE_CANARY\n```\n\nPlease checks this.\n\n![ALT_CANARY](https://example.invalid/URL_CANARY)"
+}
 let menu = NSMenu()
 let edit = NSMenuItem()
 menu.addItem(edit)
 edit.submenu = NSMenu(title: "Edit")
+edit.submenu?.addItem(withTitle: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+edit.submenu?.addItem(withTitle: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
 edit.submenu?.addItem(withTitle: "Undo", action: Selector(("undo:")), keyEquivalent: "z")
 edit.submenu?.addItem(withTitle: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
 app.mainMenu = menu

@@ -121,6 +121,22 @@ E2E tests check Safari suggestions and copy, secure/excluded fields, delayed res
 
 [Architecture](development-design.md) · [Agent instructions](../agent.md) · [README](../README.md)
 
+## Selection shortcut fixtures (feature branch)
+
+The selection build uses SwiftPM’s pinned Swift cmark dependency. The packaging script includes its license with the app. Quit other Mina Grammar instances so the test bundle can register Control–Option–G. Run the following from the repository root with the app and driver allowed in macOS Accessibility.
+
+```sh
+python3 scripts/selection-wire-test.py "/path/to/Mina Grammar Selection Preview.app"
+```
+
+This launches TextEdit, a disposable copy-only host and an isolated Chrome profile. Each case sends synthetic prose to a loopback HTTP server that checks the transmitted JSON. The tests compare restored Markdown, HTML and native attachment data. For live testing, launch the compiled driver from a shell exporting `LLM_BASE`, `MODEL` and `TOKEN`:
+
+```sh
+MG_SELECTION_LIVE=1 .build/editor-e2e/driver "/path/to/Mina Grammar Selection Preview.app" scripts/editor-e2e/fixture.html --selection-textedit
+```
+
+[Feature design and local evidence](selection-hotkey-design.md#local-verification-on-macos-1561)
+
 ## Notes and Messages fixtures
 
 These opt-in cases use real local apps and the installed Mina Grammar bundle with the examples provider. Quit Mina Grammar before starting the driver. Prepare only a disposable, unlocked Notes body or a new Messages draft with an empty recipient field. Leave the body focused. The driver checks its identifier and exact content before selection; it never sends a message or deletes a note.

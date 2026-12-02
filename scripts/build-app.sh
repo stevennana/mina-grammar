@@ -14,6 +14,7 @@ trap 'rm -rf "$work"' EXIT
 stage="$work/$bundle_stem.app"
 mkdir -p "$stage/Contents/MacOS" "$stage/Contents/Resources"
 cp Resources/MinaGrammar.icns "$stage/Contents/Resources/"
+cp Resources/SwiftCMark-LICENSE.txt "$stage/Contents/Resources/"
 cp "$bin/MinaGrammar" "$stage/Contents/MacOS/MinaGrammar"
 cat > "$stage/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>

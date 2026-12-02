@@ -9,12 +9,12 @@ public final class EditorDismissal {
     private var dismiss: (() -> Void)?
     public init() {}
 
-    public func start(dismiss: @escaping () -> Void) {
+    public func start(dismissOnMouseDown: Bool = true, dismiss: @escaping () -> Void) {
         stop()
         guard let pid = NSWorkspace.shared.frontmostApplication?.processIdentifier,
               pid != ProcessInfo.processInfo.processIdentifier else { return }
         self.dismiss = dismiss
-        let types: [CGEventType] = [.leftMouseDown, .rightMouseDown, .otherMouseDown, .keyDown]
+        let types: [CGEventType] = dismissOnMouseDown ? [.leftMouseDown, .rightMouseDown, .otherMouseDown, .keyDown] : [.keyDown]
         let mask = types.reduce(CGEventMask(0)) { $0 | (1 << $1.rawValue) }
         tap = CGEvent.tapCreateForPid(pid: pid, place: .tailAppendEventTap, options: .listenOnly,
                                     eventsOfInterest: mask, callback: { _, type, event, context in

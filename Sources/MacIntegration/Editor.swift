@@ -42,6 +42,11 @@ class AXTarget: EditorTarget {
 
     class func accepts(_ element: AXUIElement) -> Bool { true }
 
+    class func acceptsSelection(_ element: AXUIElement) -> Bool { accepts(element) }
+    class func allowsDocumentCopy(_ element: AXUIElement) -> Bool { false }
+    class func selectionFocus(in root: AXUIElement) async throws -> AXUIElement? { focusedElement(in: root) }
+    var hasPlainSelectionContext: Bool { false }
+
     class func capture(from root: AXUIElement, appID: String) -> AXTarget? {
         guard let element = focusedElement(in: root) else { return nil }
         if let window = attribute(element, kAXWindowAttribute), CFGetTypeID(window) == AXUIElementGetTypeID(),
@@ -177,6 +182,11 @@ enum AXEditor {
         MessagesTarget.bundleID: MessagesTarget.self,
         SlackTarget.bundleID: SlackTarget.self
     ]
+
+    static func selectionAdapter(for id: String) -> AXTarget.Type {
+        if id == ChromeDocumentSelection.bundleID { return ChromeDocumentSelection.self }
+        return targets[id] ?? AXTarget.self
+    }
 
     public static func capture(excluding: Set<String>) -> AXTarget? {
         guard AXIsProcessTrusted(), let app = NSWorkspace.shared.frontmostApplication,

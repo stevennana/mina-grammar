@@ -5,7 +5,7 @@ mkdir -p .build/editor-e2e
 swiftc scripts/editor-e2e/*.swift -o .build/editor-e2e/driver
 bundle=${1:-/Applications/MinaGrammar.app}
 if [ "$#" -gt 0 ]; then shift; fi
-if [ "${1:-}" = --late-copy ] || [ "${1:-}" = --late-focus ] || [ "${1:-}" = --paste ] || [ "${1:-}" = --unregistered ] || [ "${1:-}" = --ignore-write ]; then
+if [ "${1:-}" = --selection-copy ] || [ "${1:-}" = --late-copy ] || [ "${1:-}" = --late-focus ] || [ "${1:-}" = --paste ] || [ "${1:-}" = --unregistered ] || [ "${1:-}" = --ignore-write ]; then
     host=$(mktemp -d)
     fixture="$host/Unregistered.app/Contents"
     mkdir -p "$fixture/MacOS"

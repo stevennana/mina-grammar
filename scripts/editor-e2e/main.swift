@@ -183,10 +183,38 @@ func textEditCase(_ app: InstalledApp, directory: URL, actions: String = "both")
     record("TextEdit (" + actions + "): Tab applied second occurrence; single undo restored all lines")
 }
 
+func multilineBadge(_ app: InstalledApp, directory: URL) throws {
+    let title = "MinaPlacement-" + UUID().uuidString + ".txt"
+    let body = "Thisss is the first line.\nThe last selected line ends here 🙂\nOutside the selection."
+    let file = directory.appendingPathComponent(title)
+    try body.write(to: file, atomically: true, encoding: .utf8)
+    try runOpen(file, in: "TextEdit")
+    let window = try FixtureWindow(appID: "com.apple.TextEdit", title: title)
+    defer { window.close() }
+    let field = try until("Missing multiline fixture") { window.field.flatMap { attr($0,kAXValueAttribute) as? String == body ? $0 : nil } }
+    let ns = body as NSString
+    let last = ns.range(of: "🙂")
+    var span = CFRange(location: 0, length: NSMaxRange(last) + 1)
+    try expect(AXUIElementSetAttributeValue(field,kAXSelectedTextRangeAttribute as CFString,AXValueCreate(.cfRange,&span)!) == .success, "Cannot select two lines")
+    var glyph = CFRange(location: last.location, length: last.length)
+    var raw: CFTypeRef?
+    var bounds = CGRect.zero
+    guard AXUIElementCopyParameterizedAttributeValue(field,kAXBoundsForRangeParameterizedAttribute as CFString,
+              AXValueCreate(.cfRange,&glyph)!, &raw) == .success, let raw,
+          CFGetTypeID(raw) == AXValueGetTypeID(), AXValueGetValue(raw as! AXValue,.cgRect,&bounds), bounds.height > 0 else {
+        throw TestFailure("Missing last-line bounds")
+    }
+    _ = try until("Badge did not reach the bottom-right of the last selected line") {
+        guard app.control("Correct") != nil || app.control("Refine") != nil, let badge = app.panel else { return nil as Bool? }
+        return abs(badge.minX - bounds.maxX) <= 6 && abs(badge.minY - bounds.maxY - 2) <= 6 ? true : nil
+    }
+    record("TextEdit: multiline badge below the last selected glyph, including selection of its trailing newline")
+}
+
 func run() throws {
     let option = CommandLine.arguments.count == 4 ? CommandLine.arguments[3] : ""
     let live = option == "--live"
-    guard CommandLine.arguments.count == 3 || (CommandLine.arguments.count == 4 && ["--slack", "--tab-insert", "--live", "--late-copy", "--late-focus", "--notes", "--messages", "--unregistered", "--ignore-write", "--paste", "--chrome", "--vscode", "--chrome-default", "--vscode-default"].contains(option)) else {
+    guard CommandLine.arguments.count == 3 || (CommandLine.arguments.count == 4 && ["--selection-attachment", "--selection-stale", "--selection-chrome","--selection-copy", "--selection-textedit", "--slack", "--tab-insert", "--live", "--late-copy", "--late-focus", "--notes", "--messages", "--unregistered", "--ignore-write", "--paste", "--chrome", "--vscode", "--chrome-default", "--vscode-default"].contains(option)) else {
         throw TestFailure("Expected a bundle, a fixture template and at most one documented editor test option")
     }
     guard AXIsProcessTrusted() else { throw TestFailure("Driver requires Accessibility permission") }
@@ -201,6 +229,10 @@ func run() throws {
     defer { try? FileManager.default.removeItem(at: dir) }
     if ["--late-copy", "--late-focus", "--notes", "--messages", "--unregistered", "--ignore-write", "--paste"].contains(option) {
         try preparedEditor(bundle: bundle, directory: dir, option: option)
+        return
+    }
+    if option.hasPrefix("--selection-") {
+        try selectionCase(bundle: bundle, directory: dir, option: option)
         return
     }
     if option.hasPrefix("--chrome") || option.hasPrefix("--vscode") {
@@ -259,6 +291,7 @@ func run() throws {
         defer { app.stop() }
         try browserCase("plain", app: app, html: html, directory: dir, retry: true)
         try browserCase("rich", app: app, html: html, directory: dir, retry: false)
+        try multilineBadge(app, directory: dir)
         try textEditCase(app, directory: dir)
     }
     for mode in ["copy", "insert"] {

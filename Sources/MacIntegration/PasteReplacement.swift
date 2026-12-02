@@ -15,14 +15,7 @@ import Carbon.HIToolbox
 
     init?(replacingWith string: String, on board: NSPasteboard = .general) {
         let before = board.changeCount
-        var copies: [NSPasteboardItem] = []
-        for item in board.pasteboardItems ?? [] {
-            let copy = NSPasteboardItem()
-            for type in item.types {
-                guard let data = item.data(forType: type), copy.setData(data, forType: type) else { return nil }
-            }
-            copies.append(copy)
-        }
+        guard let copies = Self.snapshot(board) else { return nil }
         guard board.changeCount == before else { return nil }
         self.board = board
         original = copies
@@ -39,6 +32,18 @@ import Carbon.HIToolbox
         generation = board.changeCount
     }
 
+    static func snapshot(_ board: NSPasteboard) -> [NSPasteboardItem]? {
+        var copies: [NSPasteboardItem] = []
+        for item in board.pasteboardItems ?? [] {
+            let copy = NSPasteboardItem()
+            for type in item.types {
+                guard let data = item.data(forType: type), copy.setData(data, forType: type) else { return nil }
+            }
+            copies.append(copy)
+        }
+        return copies
+    }
+
     func restore() -> Bool {
         guard ownsContents else { return true }
         let cleared = board.clearContents()
@@ -51,10 +56,8 @@ import Carbon.HIToolbox
 
 extension AXTarget {
     /// Resolve the host's standard Paste menu equivalent without assuming a keyboard layout or menu language.
-    private func pasteCommand() -> AXUIElement? {
-        var pid: pid_t = 0
-        guard AXUIElementGetPid(element, &pid) == .success,
-              let bar = attribute(AXUIElementCreateApplication(pid), kAXMenuBarAttribute),
+    static func standardCommand(_ equivalent: String, pid: pid_t) -> AXUIElement? {
+        guard let bar = attribute(AXUIElementCreateApplication(pid), kAXMenuBarAttribute),
               CFGetTypeID(bar) == AXUIElementGetTypeID() else { return nil }
         func children(_ parent: AXUIElement) -> [AXUIElement] {
             attribute(parent, kAXChildrenAttribute) as? [AXUIElement] ?? []
@@ -62,7 +65,7 @@ extension AXTarget {
         for group in children(bar as! AXUIElement) {
             for menu in children(group) {
                 if let paste = children(menu).first(where: {
-                    (attribute($0, kAXMenuItemCmdCharAttribute) as? String)?.uppercased() == "V" &&
+                    (attribute($0, kAXMenuItemCmdCharAttribute) as? String)?.uppercased() == equivalent &&
                         attribute($0, kAXMenuItemCmdModifiersAttribute) as? Int == 0
                 }) { return paste }
             }
@@ -71,7 +74,8 @@ extension AXTarget {
     }
 
     @MainActor func paste(_ replacement: String, expected: String, excluding: Set<String>) async -> ApplyResult {
-        guard !pasteInProgress, !IsSecureEventInputEnabled(), let command = pasteCommand() else { return .writeFailed }
+        var pid: pid_t = 0
+        guard AXUIElementGetPid(element, &pid) == .success, !pasteInProgress, !IsSecureEventInputEnabled(), let command = Self.standardCommand("V", pid: pid) else { return .writeFailed }
         guard selectedTargetMatches(excluding: excluding) else { return .changed }
         pasteInProgress = true
         defer { pasteInProgress = false }

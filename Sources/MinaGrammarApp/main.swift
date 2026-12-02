@@ -30,6 +30,10 @@ import AIIntegration
     var timer: Timer?
     let popup = PopupSession()
     let dismissal = CardDismissal()
+    lazy var selectionEditor = SelectionController(self)
+    lazy var selectionShortcut = SelectionShortcut { [weak self] in self?.selectionEditor.start() }
+    var shortcutChoice: String { defaults.string(forKey: "selectionShortcut") ?? "Control–Option–G" }
+    var shortcutRegistered = false
     let editorTab = EditorTabShortcut()
     let editorDismissal = EditorDismissal()
     var tracked: (any EditorTarget)? { popup.target }
@@ -102,6 +106,8 @@ import AIIntegration
             let item = menu.addItem(withTitle: title, action: action, keyEquivalent: action == #selector(settings) ? "," : "")
             item.target = self
         }
+        shortcutRegistered = selectionShortcut.configure(shortcutChoice)
+        if shortcutRegistered && shortcutChoice != "Off" { EditorTestEvent.selectionShortcutReady.emit() }
         status.menu = menu
         editor.onEdit = { [weak self] in self?.editorDidChange() }
         let center = NSWorkspace.shared.notificationCenter
@@ -147,6 +153,7 @@ import AIIntegration
     @objc func activated(_ note: Notification) {
         if let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication,
            let id = LocalAppPolicies.discoverableID(app) { discovered.observe([id]) }
+        selectionEditor.checkOwner()
         contextChanged()
     }
 
@@ -168,11 +175,13 @@ import AIIntegration
         default: return
         }
         contextChanged()
+        if !suspended.isEmpty { selectionEditor.close() }
         if suspended.isEmpty { schedule() }
         else { timer?.invalidate(); timer = nil }
     }
 
     func editorDidChange() {
+        if selectionEditor.visible { selectionEditor.checkOwner(); return }
         guard tracked != nil, !modal, !paused else { return }
         // Preserve an observed departure even if the selection returns before the next timer tick.
         if popup.cardVisible {
@@ -203,6 +212,7 @@ import AIIntegration
     }
 
     func tick() {
+        if selectionEditor.visible { selectionEditor.checkOwner(); return }
         guard !modal, !paused, suspended.isEmpty, popup.phase != .applying else { return }
         if popup.cardVisible && tracked == nil { return }
         let pollStart = popup.cardVisible ? PopupTiming.start() : nil
@@ -233,8 +243,7 @@ import AIIntegration
             else { popup.dismiss(at: now); return }
         }
         guard let mode = badgeMode else { return }
-        let placement = EditorPlacement.resolve(character: now.anchor(relativeRange: issue), field: now.fieldFrame,
-                                                manual: fallbackAnchor)
+        let placement = EditorPlacement.resolve(for: now, issue: issue, manual: fallbackAnchor)
         guard let placement, NSScreen.screens.contains(where: { $0.frame.intersects(placement.rect) }) else {
             if popup.cardVisible { reset(); popup.track(now) }
             overlay.hide()
@@ -292,8 +301,7 @@ import AIIntegration
         let mode: WritingMode = automatic == .correct && issue == nil && target.selected ? .refine : automatic
         badgeMode = mode
         overlay.enableKeyboardNavigation()
-        guard let placement = EditorPlacement.resolve(character: target.anchor(relativeRange: nil),
-                                                      field: target.fieldFrame, manual: fallbackRect()) else { return }
+        guard let placement = EditorPlacement.resolve(for: target, issue: nil, manual: fallbackRect()) else { return }
         let rect = placement.rect
         fallbackAnchor = placement.kind == .manual ? rect : nil
         lastRect = rect
@@ -395,40 +403,7 @@ import AIIntegration
         PopupTiming.end(.loading, since: clickStart)
         let provider: SuggestionProvider
         do {
-            switch defaults.string(forKey: "provider") {
-            case "examples" where defaults.volatileDomain(forName: UserDefaults.argumentDomain)["provider"] as? String == "examples": provider = exampleProvider
-            case "openai":
-                providerKind = .openAICompatible
-                guard let url = defaults.string(forKey: "openAIBaseURL"), let model = defaults.string(forKey: "openAIModel"),
-                      let key = try openAIKey(url) else { throw SuggestionFailure.configuration }
-                provider = try OpenAICompatible(baseURL: url, model: model, key: key)
-            case "keychain":
-                providerKind = .claude
-                guard let model = defaults.string(forKey: "model"), let key = try Secret.read() else {
-                    throw SuggestionFailure.configuration
-                }
-                provider = try Claude(model: model, key: key)
-            case "environment":
-                providerKind = .claude
-                guard let claude = try Claude.fromEnvironment(
-                    keyName: defaults.string(forKey: "claudeKeyVariable") ?? "ANTHROPIC_API_KEY",
-                    baseName: defaults.string(forKey: "claudeBaseVariable") ?? "ANTHROPIC_BASE_URL",
-                    modelName: defaults.string(forKey: "claudeModelVariable") ?? "ANTHROPIC_MODEL"
-                ) else { throw SuggestionFailure.configuration }
-                provider = claude
-            case "automatic":
-                providerKind = .claude
-                if let claude = try Claude.fromEnvironment() { provider = claude }
-                else {
-                    providerKind = .openAICompatible
-                    let env = ProcessInfo.processInfo.environment
-                    guard let base = env["LLM_BASE"], let key = env["TOKEN"], let model = env["MODEL"] else {
-                        throw SuggestionFailure.configuration
-                    }
-                    provider = try OpenAICompatible(baseURL: base, model: model, key: key)
-                }
-            default: throw SuggestionFailure.configuration
-            }
+            provider = try resolveProvider(kind: &providerKind)
         } catch { show(nil, ReportedFailure(error)); return }
         session.start(source, mode: mode, style: style, provider: provider) { result in
             switch result {
@@ -436,6 +411,45 @@ import AIIntegration
             case .failure(let error): show(nil, ReportedFailure(error))
             }
         }
+    }
+
+    func resolveProvider(kind providerKind: inout DiagnosticProvider) throws -> any SuggestionProvider {
+        let provider: any SuggestionProvider
+        switch defaults.string(forKey: "provider") {
+        case "examples" where defaults.volatileDomain(forName: UserDefaults.argumentDomain)["provider"] as? String == "examples": provider = exampleProvider
+        case "openai":
+            providerKind = .openAICompatible
+            guard let url = defaults.string(forKey: "openAIBaseURL"), let model = defaults.string(forKey: "openAIModel"),
+                  let key = try openAIKey(url) else { throw SuggestionFailure.configuration }
+            provider = try OpenAICompatible(baseURL: url, model: model, key: key)
+        case "keychain":
+            providerKind = .claude
+            guard let model = defaults.string(forKey: "model"), let key = try Secret.read() else {
+                throw SuggestionFailure.configuration
+            }
+            provider = try Claude(model: model, key: key)
+        case "environment":
+            providerKind = .claude
+            guard let claude = try Claude.fromEnvironment(
+                keyName: defaults.string(forKey: "claudeKeyVariable") ?? "ANTHROPIC_API_KEY",
+                baseName: defaults.string(forKey: "claudeBaseVariable") ?? "ANTHROPIC_BASE_URL",
+                modelName: defaults.string(forKey: "claudeModelVariable") ?? "ANTHROPIC_MODEL"
+            ) else { throw SuggestionFailure.configuration }
+            provider = claude
+        case "automatic":
+            providerKind = .claude
+            if let claude = try Claude.fromEnvironment() { provider = claude }
+            else {
+                providerKind = .openAICompatible
+                let env = ProcessInfo.processInfo.environment
+                guard let base = env["LLM_BASE"], let key = env["TOKEN"], let model = env["MODEL"] else {
+                    throw SuggestionFailure.configuration
+                }
+                provider = try OpenAICompatible(baseURL: base, model: model, key: key)
+            }
+        default: throw SuggestionFailure.configuration
+        }
+        return provider
     }
 
     @objc func manual() {
@@ -469,6 +483,7 @@ import AIIntegration
     }
 
     @objc func settings() {
+        selectionEditor.close()
         reset()
         if let window = settingsWindow, window.isVisible {
             NSApp.activate(ignoringOtherApps: true)
@@ -483,6 +498,8 @@ import AIIntegration
         initial.keyVariable = defaults.string(forKey: "claudeKeyVariable") ?? initial.keyVariable
         initial.baseVariable = defaults.string(forKey: "claudeBaseVariable") ?? initial.baseVariable
         initial.modelVariable = defaults.string(forKey: "claudeModelVariable") ?? initial.modelVariable
+        initial.shortcut = shortcutChoice
+        initial.shortcutConflict = !shortcutRegistered
         initial.styles = styles.load()
         let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 650, height: 580),
                               styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
@@ -539,6 +556,16 @@ import AIIntegration
 
     private func saveSettings(_ draft: ConnectionPreferences, key: String, initial: ConnectionPreferences) -> String? {
         if let error = draft.styles.validationError { return error }
+        let previousShortcut = shortcutChoice
+        let changingShortcut = draft.shortcut != previousShortcut || !shortcutRegistered
+        var savedShortcut = false
+        if changingShortcut {
+            guard selectionShortcut.configure(draft.shortcut) else { return "Shortcut unavailable. Choose a different combination." }
+            shortcutRegistered = true
+        }
+        defer {
+            if changingShortcut && !savedShortcut { shortcutRegistered = selectionShortcut.configure(previousShortcut) }
+        }
         let trim = CharacterSet.whitespacesAndNewlines
         let url = draft.baseURL.trimmingCharacters(in: trim)
         if draft.mode == .environment {
@@ -586,6 +613,8 @@ import AIIntegration
             defaults.set(draft.baseVariable, forKey: "claudeBaseVariable")
             defaults.set(draft.modelVariable, forKey: "claudeModelVariable")
         }
+        if changingShortcut { defaults.set(draft.shortcut, forKey: "selectionShortcut") }
+        savedShortcut = true
         defaults.set(draft.mode.rawValue, forKey: "provider")
         appPolicy = draft.policy
         policyStore.save(appPolicy)
@@ -646,6 +675,7 @@ import AIIntegration
     }
 
     @objc func pause(_ item: NSMenuItem) {
+        selectionEditor.close()
         paused.toggle()
         reset()
         timer?.invalidate()

@@ -4,6 +4,12 @@
 
 [Version 0.0.18](https://github.com/stevennana/mina-grammar/releases/tag/v0.0.18) ships an Apple Silicon DMG. TextEdit and Notes support direct replacement on tested plain-text surfaces. Messages and the Slack desktop composer support targeted paste on the tested surfaces. Safari defaults to Copy, with Insert available by app preference. Chrome and VS Code remain conditional. The [support register](editor-support-register.md) tracks configuration limits and the deferred delayed-paste case. Developer ID signing and notarization remain open.
 
+## Planned selection shortcut
+
+1. Verify exact multiline capture and popup dismissal in an accessible editor and a copy-only host. Opening the preview must make zero AI requests.
+2. Verify protected spans in the serialized Claude and compatible-server requests and exact local reconstruction after a valid response.
+3. Exercise the installed shortcut, detached Copy, and targeted Insert with one Undo. Record support by app, version and clipboard format. [Acceptance cases](selection-hotkey-design.md#delivery-and-acceptance)
+
 ## Release history
 
 | Version | Delivered | Verified outcome |
